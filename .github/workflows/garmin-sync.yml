@@ -1,0 +1,21 @@
+name: Garmin Connect Sync
+on:
+  schedule:
+    - cron: '0 */2 * * *' # Se ejecuta cada 2 horas
+  workflow_dispatch:       # Permite lanzarlo manualmente con un botón
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install garminconnect supabase
+      - env:
+          GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python sync_garmin.py
