@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0E0E10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aero 70.3">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>IRONMAN 70.3 · AERO TELEMETRY</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0E0E10;
+    --surface: #18181B;
+    --surface-2: #222226;
+    --border: #2E2E34;
+    --lime: #A3E635;
+    --lime-dim: rgba(163, 230, 53, 0.14);
+    --cyan: #22D3EE;
+    --cyan-dim: rgba(34, 211, 238, 0.14);
+    --amber: #FBBF24;
+    --amber-dim: rgba(251, 191, 36, 0.14);
+    --rose: #FB7185;
+    --rose-dim: rgba(251, 113, 133, 0.14);
+    --text: #FAFAFA;
+    --muted: #A1A1AA;
+    --subtle: #71717A;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* TOP APP BAR */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: rgba(14, 14, 16, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .menu-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+  .brand-title {
+    font-size: 0.85rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    color: var(--lime);
+  }
+  .brand-sub {
+    font-size: 0.68rem;
+    color: var(--muted);
+    display: block;
+    margin-top: -2px;
+  }
+  .topbar-profile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px 10px 4px 4px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .avatar-sm {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--lime-dim);
+    border: 1.5px solid var(--lime);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 0.78rem;
+    color: var(--lime);
+    overflow: hidden;
+  }
+  .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
+  .topbar-name {
+    font-size: 0.76rem;
+    font-weight: 800;
+  }
+
+  /* SIDE DRAWER MENU */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.68);
+    z-index: 199;
+    display: none;
+  }
+  .drawer-backdrop.open { display: block; }
+  .drawer {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    width: 280px;
+    max-width: 82vw;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    z-index: 200;
+    padding: calc(18px + env(safe-area-inset-top)) 16px 24px;
+    transform: translateX(-100%);
+    transition: transform 0.24s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .avatar-md {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid var(--lime);
+    background: var(--lime-dim);
+    color: var(--lime);
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .avatar-md img { width: 100%; height: 100%; object-fit: cover; }
+  .drawer-link {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 12px 12px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 4px;
+  }
+  .drawer-link.active, .drawer-link:hover {
+    background: var(--lime-dim);
+    color: var(--lime);
+  }
+  .sync-status-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .dot-online {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
+    margin-right: 6px;
+  }
+
+  .app-shell {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 14px 14px 20px;
+  }
+
+  /* HERO TELEMETRY HEADER */
+  .hero {
+    background: linear-gradient(145deg, #1C1C21 0%, #121215 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--lime), var(--cyan));
+  }
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .telemetry-tag {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--lime);
+    text-transform: uppercase;
+  }
+  .countdown-pill {
+    background: var(--cyan-dim);
+    color: var(--cyan);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .hero h1 {
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: -0.4px;
+    margin-bottom: 2px;
+  }
+  .hero-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 420px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .kpi-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .kpi-val {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: var(--lime);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-val.cyan { color: var(--cyan); }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-lbl {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* DAY SELECTOR STRIP */
+  .day-strip {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 2px 0 10px;
+    margin-bottom: 10px;
+    scrollbar-width: none;
+  }
+  .day-strip::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex: 1;
+    min-width: 68px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--muted);
+  }
+  .day-pill .d-name { display: block; font-size: 0.82rem; font-weight: 800; }
+  .day-pill .d-tag { display: block; font-size: 0.65rem; margin-top: 2px; opacity: 0.85; }
+  .day-pill.active { background: var(--lime); border-color: var(--lime); color: #090D16; }
+  .day-pill.active .d-tag { opacity: 1; font-weight: 700; }
+
+  /* PROGRESS BAR */
+  .day-progress {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .prog-info { font-size: 0.8rem; font-weight: 700; }
+  .prog-track {
+    flex: 1;
+    height: 8px;
+    background: var(--bg);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .prog-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--lime), var(--cyan));
+    transition: width 0.25s ease;
+  }
+  .prog-pct { font-size: 0.82rem; font-weight: 900; color: var(--lime); min-width: 38px; text-align: right; }
+
+  /* CARDS & BADGES */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .badge-cyan { background: var(--cyan-dim); color: var(--cyan); }
+  .badge-lime { background: var(--lime-dim); color: var(--lime); }
+  .badge-amber { background: var(--amber-dim); color: var(--amber); }
+  .badge-rose { background: var(--rose-dim); color: var(--rose); }
+
+  /* WORKOUT & CHECKLIST */
+  .wo-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    font-size: 0.86rem;
+  }
+  .wo-block:last-of-type { margin-bottom: 0; }
+  .wo-block strong { color: var(--cyan); }
+  .coach-note {
+    margin-top: 10px;
+    background: var(--cyan-dim);
+    border-left: 3px solid var(--cyan);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    color: #E4E4E7;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    margin-bottom: 9px;
+    cursor: pointer;
+    transition: border-color 0.15s, opacity 0.15s;
+  }
+  .check-item:last-child { margin-bottom: 0; }
+  .check-item.checked { border-color: rgba(163, 230, 53, 0.45); opacity: 0.72; }
+  .chk-box {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    border: 2px solid var(--lime);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 0.8rem;
+    font-weight: 900;
+    color: #090D16;
+  }
+  .check-item.checked .chk-box { background: var(--lime); }
+  .meal-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .meal-name { font-size: 0.86rem; font-weight: 800; color: var(--text); }
+  .meal-kcal { font-size: 0.72rem; font-weight: 800; color: var(--lime); }
+  .meal-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.42; }
+
+  /* GARMIN ACTIVITIES */
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    margin-bottom: 12px;
+    scrollbar-width: none;
+  }
+  .f-pill {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .f-pill.active {
+    background: var(--cyan-dim);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .act-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 10px;
+  }
+  .act-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+  .act-title { font-size: 0.9rem; font-weight: 800; }
+  .act-date { font-size: 0.72rem; color: var(--muted); }
+  .act-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .act-m {
+    background: var(--surface);
+    padding: 6px;
+    border-radius: 8px;
+    text-align: center;
+  }
+  .act-m span { display: block; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+  .act-m strong { font-size: 0.82rem; color: var(--text); }
+
+  /* CHARTS & STATS */
+  .chart-wrap {
+    position: relative;
+    height: 230px;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  /* FORMS & INPUTS */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 480px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  .input-box {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 11px;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .weight-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .btn-lime {
+    background: var(--lime);
+    color: #090D16;
+    border: none;
+    padding: 11px 16px;
+    border-radius: 11px;
+    font-weight: 900;
+    font-size: 0.84rem;
+    cursor: pointer;
+  }
+  .btn-cyan {
+    background: var(--cyan-dim);
+    color: var(--cyan);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    padding: 10px 14px;
+    border-radius: 11px;
+    font-weight: 800;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 7px 12px;
+    border-radius: 9px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .w-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 6px;
+    font-size: 0.84rem;
+  }
+
+  /* PROFILE AVATAR UPLOAD */
+  .profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .avatar-lg {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 2.5px solid var(--lime);
+    background: var(--lime-dim);
+    color: var(--lime);
+    font-size: 1.5rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* EQUIVALENCES & ZONES */
+  .eq-group {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 13px;
+    margin-bottom: 10px;
+  }
+  .eq-group h4 { color: var(--lime); font-size: 0.88rem; margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .eq-group ul { padding-left: 16px; font-size: 0.83rem; color: #D4D4D8; }
+  .eq-group li { margin-bottom: 5px; }
+
+  .zone-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 12px;
+    margin-bottom: 9px;
+  }
+  .zone-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .zone-name { font-weight: 800; font-size: 0.9rem; }
+  .zone-hr { font-weight: 900; font-size: 0.82rem; color: var(--cyan); }
+  .zone-specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 0.76rem; color: var(--muted); }
+  .zone-specs div { background: var(--surface); padding: 6px 7px; border-radius: 8px; }
+  .zone-specs span { display: block; color: var(--text); font-weight: 700; margin-top: 2px; }
+
+  /* FIXED BOTTOM MOBILE NAV */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(18, 18, 21, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+    z-index: 100;
+  }
+  .nav-item {
+    background: none;
+    border: none;
+    color: var(--subtle);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    padding: 4px 8px;
+  }
+  .nav-item .ico { font-size: 1.15rem; }
+  .nav-item.active { color: var(--lime); }
+</style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="menu-btn" onclick="toggleDrawer(true)" aria-label="Abrir menú">☰</button>
+    <div>
+      <span class="brand-title">AERO TELEMETRY</span>
+      <span class="brand-sub" id="top-race-label">IRONMAN 70.3</span>
+    </div>
+  </div>
+  <div class="topbar-profile" onclick="switchView('view-perfil')">
+    <div class="avatar-sm" id="top-avatar">OR</div>
+    <span class="topbar-name" id="top-name">Oriol</span>
+  </div>
+</div>
+
+<!-- SIDE DRAWER MENU -->
+<div class="drawer-backdrop" id="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+<aside class="drawer" id="drawer">
+  <div>
+    <div class="drawer-user">
+      <div class="avatar-md" id="drawer-avatar">OR</div>
+      <div>
+        <div style="font-weight:900; font-size:0.95rem;" id="drawer-name">Oriol</div>
+        <div style="font-size:0.75rem; color:var(--lime);" id="drawer-goal">Objetivo: Ironman 70.3</div>
+      </div>
+    </div>
+    <button class="drawer-link active" data-view="view-hoy" onclick="switchView('view-hoy'); toggleDrawer(false)">⚡ Plan Diario &amp; Dieta</button>
+    <button class="drawer-link" data-view="view-garmin" onclick="switchView('view-garmin'); toggleDrawer(false)">⌚ Actividades Garmin</button>
+    <button class="drawer-link" data-view="view-track" onclick="switchView('view-track'); toggleDrawer(false)">📈 Evolución &amp; Peso</button>
+    <button class="drawer-link" data-view="view-equiv" onclick="switchView('view-equiv'); toggleDrawer(false)">🔄 Intercambios Dieta</button>
+    <button class="drawer-link" data-view="view-zonas" onclick="switchView('view-zonas'); toggleDrawer(false)">💓 Zonas de Pulso</button>
+    <button class="drawer-link" data-view="view-perfil" onclick="switchView('view-perfil'); toggleDrawer(false)">👤 Mi Perfil &amp; Cloud</button>
+  </div>
+
+  <div class="sync-status-box">
+    <div><span class="dot-online"></span><strong>Modo Local (Fase 1)</strong></div>
+    <div style="margin-top:4px;">Listo para conectar con Supabase &amp; Garmin API en Fase 2.</div>
+  </div>
+</aside>
+
+<div class="app-shell">
+
+  <!-- HERO TELEMETRY -->
+  <header class="hero">
+    <div class="hero-top">
+      <span class="telemetry-tag">⚡ AERO TELEMETRY · IRONMAN 70.3</span>
+      <span class="countdown-pill" id="cd-badge">11 JUL 2027</span>
+    </div>
+    <h1 id="hero-title">ORIOL · ROAD TO 113 KM</h1>
+    <div class="hero-sub" id="hero-sub">Plan Ovolactovegetariano (1.900 kcal) + Entrenamiento Calibrado Garmin</div>
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-val" id="days-left">212</div>
+        <div class="kpi-lbl">Días Meta</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val cyan" id="kpi-kcal">1.900</div>
+        <div class="kpi-lbl">Kcal / Día</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val" id="kpi-prot">145g</div>
+        <div class="kpi-lbl">Proteína</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val amber" id="kpi-weight">-10 kg</div>
+        <div class="kpi-lbl">Objetivo Peso</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: PLAN DIARIO (HOY) -->
+  <main id="view-hoy" class="view active">
+    <div class="day-strip" id="day-strip">
+      <button class="day-pill active" data-day="lunes" onclick="selectDay('lunes', this)"><span class="d-name">LUN</span><span class="d-tag">Bocata·Agua</span></button>
+      <button class="day-pill" data-day="martes" onclick="selectDay('martes', this)"><span class="d-name">MAR</span><span class="d-tag">Cereal·Rest</span></button>
+      <button class="day-pill" data-day="miercoles" onclick="selectDay('miercoles', this)"><span class="d-name">MIÉ</span><span class="d-tag">Bocata·Pista</span></button>
+      <button class="day-pill" data-day="jueves" onclick="selectDay('jueves', this)"><span class="d-name">JUE</span><span class="d-tag">Cereal·Gym</span></button>
+      <button class="day-pill" data-day="viernes" onclick="selectDay('viernes', this)"><span class="d-name">VIE</span><span class="d-tag">Bocata·Gym</span></button>
+      <button class="day-pill" data-day="sabado" onclick="selectDay('sabado', this)"><span class="d-name">SÁB</span><span class="d-tag">Bocata·Bici</span></button>
+      <button class="day-pill" data-day="domingo" onclick="selectDay('domingo', this)"><span class="d-name">DOM</span><span class="d-tag">Cereal·Run</span></button>
+    </div>
+
+    <div class="day-progress">
+      <div class="prog-info">Cumplimiento Hoy</div>
+      <div class="prog-track"><div class="prog-bar" id="day-prog-bar"></div></div>
+      <div class="prog-pct" id="day-prog-pct">0%</div>
+    </div>
+
+    <div id="day-content"></div>
+  </main>
+
+  <!-- VIEW 2: ACTIVIDADES GARMIN -->
+  <section id="view-garmin" class="view">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">⌚ Historial Garmin Connect</div>
+        <button class="btn-cyan" onclick="simulateGarminSync()">↻ Sincronizar</button>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Vista previa con datos reales de referencia. En la Fase 2 se alimentará automáticamente desde tu cuenta de Garmin Connect.</p>
+
+      <div class="filter-pills">
+        <button class="f-pill active" onclick="filterActivities('all', this)">Todas</button>
+        <button class="f-pill" onclick="filterActivities('running', this)">🏃‍♂️ Carrera</button>
+        <button class="f-pill" onclick="filterActivities('cycling', this)">🚴‍♂️ Ciclismo</button>
+        <button class="f-pill" onclick="filterActivities('swimming', this)">🏊‍♂️ Natación</button>
+        <button class="f-pill" onclick="filterActivities('strength', this)">🏋️‍♂️ Fuerza</button>
+      </div>
+
+      <div id="garmin-list"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: EVOLUCIÓN Y PESO -->
+  <section id="view-track" class="view">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📉 Curva de Peso Evolutiva</div>
+        <span class="badge badge-lime" id="weight-delta-badge">PROGRESO</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="weightChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📊 Volumen por Disciplina (Horas/Sem)</div>
+        <span class="badge badge-cyan">CARGA 70.3</span>
+      </div>
+      <div class="chart-wrap" style="height: 200px;">
+        <canvas id="sportChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">⚖️ Añadir Pesaje Semanal</div>
+        <span class="badge badge-amber">MIÉRCOLES AYUNAS</span>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Ritmo óptimo: <strong>-0,4 a -0,6 kg/semana</strong>. Registra tu peso tras levantarte.</p>
+
+      <div class="weight-form">
+        <input type="date" id="w-date" class="input-box" style="max-width: 145px;">
+        <input type="number" step="0.1" id="w-input" class="input-box" placeholder="Ej. 83.8 kg">
+        <button class="btn-lime" onclick="addWeight()">+ GUARDAR</button>
+      </div>
+
+      <div id="w-list"></div>
+
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.75rem; color:var(--subtle);">Sincronizado en almacenamiento local</span>
+        <button class="btn-ghost" onclick="resetChecks()">Reiniciar checks semana</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: EQUIVALENCIAS -->
+  <section id="view-equiv" class="view">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🔄 Intercambios Ovolactovegetarianos</div>
+        <span class="badge badge-lime">1.900 KCAL</span>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">Cambia cualquier alimento por otro de su mismo grupo (o mézclalos al 50%) respetando pesos en seco/crudo:</p>
+
+      <div class="eq-group">
+        <h4>🍞 Hidratos de Carbono (Desayuno 50g · Comida 75g · Cena 50g)</h4>
+        <ul>
+          <li><strong>Cereales/Arroz/Pasta:</strong> 50g = 50g | 75g = 75g en seco (Corn Flakes, muesli sin azúcar, arroz, pasta, quinoa, cuscús, tortitas).</li>
+          <li><strong>Pan Integral / Centeno:</strong> 50g cereal = <strong>70-75g pan</strong> (bocadillos) | 75g cereal = <strong>110g pan</strong>.</li>
+          <li><strong>Patata o Boniato:</strong> 50g cereal = <strong>225g</strong> | 75g cereal = <strong>335g</strong>.</li>
+          <li><strong>Legumbres cocidas de bote:</strong> 50g cereal = <strong>200g</strong> | 75g cereal = <strong>300g</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="eq-group">
+        <h4>🥚 Proteínas Vegetales &amp; Lácteas</h4>
+        <ul>
+          <li><strong>Claras de huevo:</strong> 175-300g <em>(si metes 1 huevo entero, resta 50g claras o 15g soja texturizada)</em>.</li>
+          <li><strong>Soja texturizada (en seco):</strong> 35-50g (hidratar antes de cocinar).</li>
+          <li><strong>Seitán / Tofu / Tempeh:</strong> 70g (bocata) · 100-150g (comida/cena).</li>
+          <li><strong>Edamame / Altramuces:</strong> 100-150g <em>(acompañar siempre con cereal para proteína completa)</em>.</li>
+          <li><strong>Lácteos proteicos:</strong> 200g queso fresco batido 0% · 125-200g queso Burgos 0% · 1,5 yogures +Proteín · 22g proteína whey/vegana.</li>
+        </ul>
+      </div>
+
+      <div class="eq-group">
+        <h4>🥑 Grasas Saludables (1 ración en comida y cena)</h4>
+        <ul>
+          <li><strong>Aceite de Oliva Virgen Extra:</strong> 10 ml (1 cucharada sopera rasa, medida).</li>
+          <li><strong>Tomate natural triturado + AOVE:</strong> 100g tomate natural + 5-10ml AOVE.</li>
+          <li><strong>Aguacate:</strong> 50g | <strong>Guacamole o Hummus:</strong> 40g.</li>
+          <li><strong>Frutos secos o crema cacahuete/almendra:</strong> 15g.</li>
+          <li><strong>Queso tierno / semi / havarti / cabra:</strong> 15g | <strong>Chocolate &ge;80%:</strong> 15g.</li>
+        </ul>
+      </div>
+
+      <div class="eq-group">
+        <h4>🥦 Verduras Libres &amp; Suplementación</h4>
+        <ul>
+          <li><strong>Verduras y hortalizas:</strong> 300g a <strong>500g libres</strong> en comida y cena (calabacín, brócoli, espinacas, pimiento, ensalada, gazpacho suave).</li>
+          <li><strong>Fruta:</strong> 1 pieza mediana (150-200g) o 140g piña en su jugo.</li>
+          <li><strong>Creatina + Agua:</strong> <strong>7g Creatina Monohidrato</strong> cada día (post-entreno o cena) + 2,5 - 3 L de agua.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 5: ZONAS GARMIN -->
+  <section id="view-zonas" class="view">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">💓 Zonas Calibradas Garmin</div>
+        <span class="badge badge-cyan">FC MÁX 197 PPM</span>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">Calculadas con tus 177 sesiones reales (10K en 5:00/km y natación a 2:16-2:21/100m) para usar con tu banda de pecho:</p>
+
+      <div class="zone-card">
+        <div class="zone-top"><span class="zone-name">Z1 · Recuperación</span><span class="zone-hr">&lt; 134 ppm</span></div>
+        <div class="zone-specs">
+          <div>Carrera<span>&gt; 6:20 /km</span></div>
+          <div>Ciclismo<span>&lt; 125 ppm</span></div>
+          <div>Agua<span>&gt; 2:45 /100m</span></div>
+        </div>
+      </div>
+
+      <div class="zone-card" style="border-color: rgba(163, 230, 53, 0.45);">
+        <div class="zone-top"><span class="zone-name" style="color:var(--lime);">Z2 · Base Aeróbica (80%)</span><span class="zone-hr">135 - 150 ppm</span></div>
+        <div class="zone-specs">
+          <div>Carrera<span>5:50 - 6:15 /km</span></div>
+          <div>Ciclismo<span>126 - 140 ppm</span></div>
+          <div>Agua<span>2:30 - 2:40 /100m</span></div>
+        </div>
+      </div>
+
+      <div class="zone-card">
+        <div class="zone-top"><span class="zone-name" style="color:var(--amber);">Z3 · Ritmo 70.3 (Tempo)</span><span class="zone-hr">151 - 165 ppm</span></div>
+        <div class="zone-specs">
+          <div>Carrera<span>5:20 - 5:40 /km</span></div>
+          <div>Ciclismo<span>141 - 154 ppm</span></div>
+          <div>Agua<span>2:18 - 2:25 /100m</span></div>
+        </div>
+      </div>
+
+      <div class="zone-card">
+        <div class="zone-top"><span class="zone-name" style="color:var(--rose);">Z4 · Umbral (Pista)</span><span class="zone-hr">166 - 179 ppm</span></div>
+        <div class="zone-specs">
+          <div>Carrera<span>4:50 - 5:10 /km</span></div>
+          <div>Ciclismo<span>155 - 168 ppm</span></div>
+          <div>Agua<span>2:08 - 2:15 /100m</span></div>
+        </div>
+      </div>
+
+      <div class="coach-note">
+        <strong>Regla de Oficina (9h sentado):</strong> Los días que no corras (L, M, J, V), haz un paseo de 20-25' tras comer para sumar 7.500-8.000 pasos diarios sin impacto articular.
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 6: PERFIL Y CONEXIONES -->
+  <section id="view-perfil" class="view">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">👤 Perfil del Triatleta</div>
+        <span class="badge badge-lime">PWA ACTIVA</span>
+      </div>
+
+      <div class="profile-hero">
+        <div class="avatar-lg" id="prof-avatar">OR</div>
+        <div>
+          <label for="avatar-upload" class="btn-cyan" style="display:inline-block;">📷 Cambiar foto</label>
+          <input type="file" id="avatar-upload" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
+          <div style="font-size:0.75rem; color:var(--muted); margin-top:6px;">Se optimiza automáticamente para móvil y nube.</div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Nombre</label>
+          <input type="text" id="prof-name" class="input-box" value="Oriol">
+        </div>
+        <div class="field">
+          <label>Carrera Objetivo</label>
+          <input type="text" id="prof-race" class="input-box" value="IRONMAN 70.3">
+        </div>
+        <div class="field">
+          <label>Fecha Carrera</label>
+          <input type="date" id="prof-date" class="input-box" value="2027-07-11">
+        </div>
+        <div class="field">
+          <label>FC Máxima (ppm)</label>
+          <input type="number" id="prof-fcm" class="input-box" value="197">
+        </div>
+        <div class="field">
+          <label>Peso Inicial (kg)</label>
+          <input type="number" step="0.1" id="prof-w-start" class="input-box" value="85.0">
+        </div>
+        <div class="field">
+          <label>Peso Objetivo (kg)</label>
+          <input type="number" step="0.1" id="prof-w-goal" class="input-box" value="75.0">
+        </div>
+        <div class="field">
+          <label>Kcal Diarias</label>
+          <input type="number" id="prof-kcal" class="input-box" value="1900">
+        </div>
+        <div class="field">
+          <label>Proteína Diaria (g)</label>
+          <input type="number" id="prof-prot" class="input-box" value="145">
+        </div>
+      </div>
+
+      <button class="btn-lime" style="width:100%;" onclick="saveProfile()">GUARDAR CAMBIOS DE PERFIL</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🔌 Integraciones Cloud (Fase 2)</div>
+        <span class="badge badge-amber">PENDIENTE</span>
+      </div>
+      <div class="wo-block">
+        <strong>Supabase Database:</strong> Listo para vincular URL y Anon Key en Antigravity para sincronizar peso, dieta y avatar entre dispositivos.
+      </div>
+      <div class="wo-block">
+        <strong>Garmin Connect Personal API:</strong> Preparado para recibir entrenamientos vía GitHub Actions cada 2 horas.
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- BOTTOM MOBILE NAVIGATION -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-view="view-hoy" onclick="switchView('view-hoy')"><span class="ico">⚡</span>HOY</button>
+  <button class="nav-item" data-view="view-garmin" onclick="switchView('view-garmin')"><span class="ico">⌚</span>GARMIN</button>
+  <button class="nav-item" data-view="view-track" onclick="switchView('view-track')"><span class="ico">📈</span>EVOLUCIÓN</button>
+  <button class="nav-item" data-view="view-equiv" onclick="switchView('view-equiv')"><span class="ico">🔄</span>DIETA</button>
+  <button class="nav-item" data-view="view-perfil" onclick="switchView('view-perfil')"><span class="ico">👤</span>PERFIL</button>
+</nav>
+
+<script>
+// --- 1. PLAN SEMANAL ---
+const PLAN_DATA = {
+  lunes: {
+    title: "LUNES · NATACIÓN + BOCATA",
+    badge: "40 MIN · 1.200 M",
+    badgeClass: "badge-cyan",
+    workout: [
+      "<strong>Fuera del agua (5'):</strong> Rotaciones externas/internas de hombro con goma suave (3x15).",
+      "<strong>Calentamiento (300 m):</strong> 200 m crol suave + 100 m espalda relajada.",
+      "<strong>Técnica (300 m):</strong> <strong>6 x 50 m</strong> (25 m punto muerto / 25 m crol deslizando), desc. 20 seg.",
+      "<strong>Principal (500 m):</strong> <strong>5 x 100 m</strong> a <strong>2:30 - 2:35 /100 m</strong> (Z2 cómoda, sin forzar hombro), desc. 20 seg.",
+      "<strong>Calma (100 m):</strong> 100 m espalda suave."
+    ],
+    tip: "Objetivo de hoy: recuperar deslizamiento (SWOLF ~46-48) y salir con el hombro intacto tras el parón.",
+    meals: [
+      { id: "lun-des", name: "☀️ Desayuno (Día Bocata)", kcal: "460 kcal", desc: "70g pan integral con tomate natural restregado + 125g queso Burgos 0% + 1 manzana + 150ml leche de soja." },
+      { id: "lun-com", name: "🍽️ Comida", kcal: "580 kcal", desc: "75g arroz integral (seco) + 35g soja texturizada + 350g calabacín/pimiento/cebolla + 100g tomate natural triturado + 10ml AOVE." },
+      { id: "lun-mer", name: "🍌 Merienda (Pre-Agua)", kcal: "310 kcal", desc: "130g queso fresco batido 0% + 1 plátano mediano + 2 tortitas de arroz/maíz." },
+      { id: "lun-cen", name: "🌙 Cena (Post-Entreno)", kcal: "545 kcal", desc: "225g patata asada + 300g claras de huevo + 300g espinacas/champiñones + 50g aguacate + 7g Creatina." }
+    ]
+  },
+  martes: {
+    title: "MARTES · DESCANSO + CEREALES",
+    badge: "RECUPERACIÓN · 1.800 KCAL",
+    badgeClass: "badge-lime",
+    workout: [
+      "<strong>Entrenamiento:</strong> Descanso deportivo total obligatorio.",
+      "<strong>Oficina (9h sentado):</strong> Objetivo <strong>8.000 pasos</strong> (paseo de 25' tras comer).",
+      "<strong>Movilidad (10'):</strong> Estiramiento suave de pectoral, flexores de cadera y gemelos."
+    ],
+    tip: "Mantenemos lentejas moderadas en la cena para que mañana miércoles vueles en las series de pista.",
+    meals: [
+      { id: "mar-des", name: "☀️ Desayuno (Día Cereales)", kcal: "465 kcal", desc: "50g Corn Flakes + 150ml leche de soja + 200g queso fresco batido 0% + 140g piña en su jugo." },
+      { id: "mar-com", name: "🍽️ Comida", kcal: "560 kcal", desc: "60g tortas de trigo integral + 100g seitán a la plancha + 350g pimientos y cebolla + 40g guacamole." },
+      { id: "mar-mer", name: "🍎 Merienda", kcal: "240 kcal", desc: "1,5 yogures +Proteín (natural o sabores) + 1 pera o naranja mediana." },
+      { id: "mar-cen", name: "🌙 Cena (Carga Pre-Pista)", kcal: "540 kcal", desc: "180g lentejas cocidas + 130g tofu salteado con especias + 300g ensalada verde + 40g hummus + 7g Creatina." }
+    ]
+  },
+  miercoles: {
+    title: "MIÉRCOLES · SERIES EN PISTA",
+    badge: "50 MIN · Z4 (166-179 PPM)",
+    badgeClass: "badge-amber",
+    workout: [
+      "<strong>Calentamiento (15'):</strong> Trote suave (&lt; 148 ppm) por calle exterior + movilidad + 4 rectas de 60 m.",
+      "<strong>Principal (Pista):</strong> <strong>6 x 800 m</strong> (2 vueltas) a <strong>3:56 - 4:04 / 800 m</strong> (ritmo 4:55 - 5:05 /km), desc. <strong>90 seg</strong> trote/caminar.",
+      "<strong>Calma (10'):</strong> Trote regenerativo muy lento (&lt; 138 ppm)."
+    ],
+    tip: "¡Hoy toca pesarse en ayunas al despertar! En pista, clava las 6 series iguales sin salir pasado en la primera.",
+    meals: [
+      { id: "mie-des", name: "☀️ Desayuno (Día Bocata)", kcal: "465 kcal", desc: "70g pan integral + tortilla de 175g claras con tomate natural + 1 kiwi/manzana + 150ml leche de soja." },
+      { id: "mie-com", name: "🍽️ Comida", kcal: "595 kcal", desc: "75g pasta integral (seco) + 100g edamame + 300g brócoli + 100g tomate natural + 5ml AOVE + 15g queso tierno." },
+      { id: "mie-mer", name: "🍌 Merienda (90' Pre-Pista)", kcal: "275 kcal", desc: "50g queso cottage (o 130g batido 0%) + 1 plátano maduro + 2 tortitas de arroz." },
+      { id: "mie-cen", name: "🌙 Cena (Post-Pista)", kcal: "565 kcal", desc: "225g boniato asado + 300g claras de huevo + 350g judías verdes + 15g nueces + 7g Creatina." }
+    ]
+  },
+  jueves: {
+    title: "JUEVES · RODILLO + GYM TORSO",
+    badge: "90 MIN TOTAL · Z3 + FUERZA",
+    badgeClass: "badge-cyan",
+    workout: [
+      "<strong>Rodillo Bici (55'):</strong> 15' suave (&lt;130 ppm) + <strong>4 x 6 min</strong> en <strong>145-154 ppm (Z3)</strong> (3' a 95 rpm + 3' duro a 75-80 rpm), rec. 3' + 7' calma.",
+      "<strong>Gym Torso (35' · RIR 2):</strong> Remo polea/mancuerna (3x10), Press banca mancuernas (3x10), Jalón pecho (3x10), Face pulls + goma hombro (3x15), Planchas (3 rondas)."
+    ],
+    tip: "Trabajar espalda y hombro sin llegar al fallo te devuelve tono estético y protege la postura en bici.",
+    meals: [
+      { id: "jue-des", name: "☀️ Desayuno (Día Cereales)", kcal: "465 kcal", desc: "50g Corn Flakes + 1,5 yogures +Proteín + 150ml leche de soja + 1 pieza de fruta mediana." },
+      { id: "jue-com", name: "🍽️ Comida", kcal: "590 kcal", desc: "150g garbanzos cocidos + 40g arroz integral (seco) + 350g espinacas/zanahoria + 10ml AOVE." },
+      { id: "jue-mer", name: "🍐 Merienda", kcal: "275 kcal", desc: "125g queso Burgos 0% + 1 pera mediana + 2 tortitas de maíz." },
+      { id: "jue-cen", name: "🌙 Cena (Post-Gym)", kcal: "570 kcal", desc: "Media masa Honest Pizza + 150g seitán/tofu + 100g tomate natural + champiñones + 30g queso tierno + 7g Creatina." }
+    ]
+  },
+  viernes: {
+    title: "VIERNES · AGUA + GYM PIERNA",
+    badge: "65 MIN TOTAL · Z2 + FUERZA",
+    badgeClass: "badge-cyan",
+    workout: [
+      "<strong>Natación (30' · 1.000 m):</strong> 200 m suave + <strong>6 x 100 m</strong> a <strong>2:25 - 2:30 /100 m</strong> (desc. 20 seg) + 200 m suave.",
+      "<strong>Gym Pierna (35' · RIR 2-3):</strong> Sentadilla Goblet/multipower (3x8-10), Peso muerto rumano (3x10), Zancadas atrás (3x10/lado), Gemelos (3x15), Puente glúteo 1 pierna (2x12)."
+    ],
+    tip: "Guárdate 2-3 repeticiones en recámara en pierna para no tener agujetas mañana en la ruta de 2h.",
+    meals: [
+      { id: "vie-des", name: "☀️ Desayuno (Día Bocata)", kcal: "465 kcal", desc: "70g pan integral + 70g seitán a la plancha con tomate y rúcula + 1 fruta + 150ml leche de soja." },
+      { id: "vie-com", name: "🍽️ Comida", kcal: "585 kcal", desc: "75g quinoa (seco) + 100g tofu marinado + 350g verduras salteadas + 50g aguacate." },
+      { id: "vie-mer", name: "🍓 Merienda", kcal: "265 kcal", desc: "200g queso fresco batido 0% + 1 manzana o naranja + 2 tortitas de arroz." },
+      { id: "vie-cen", name: "🌙 Cena (Post-Gym)", kcal: "580 kcal", desc: "50g cuscús (seco) + 100g edamame + 150g claras + 1 huevo + 300g ensalada + 10ml AOVE + 7g Creatina." }
+    ]
+  },
+  sabado: {
+    title: "SÁBADO · RUTA BICI + BRICK",
+    badge: "2H 15M · Z2 ESTRICTA",
+    badgeClass: "badge-lime",
+    workout: [
+      "<strong>Ciclismo Ruta (2 horas):</strong> Terreno ondulado manteniendo <strong>130 - 140 ppm (Z2)</strong>. Sin picarte en subidas. Cadencia 85-90 rpm.",
+      "<strong>Transición Brick (15 min):</strong> Bajar de la bici y trotar seguido <strong>15' suaves</strong> (~6:00 - 6:15 /km) con paso corto y rápido (~168 spm)."
+    ],
+    tip: "Entrena el estómago: bebe isotónico cada 15' y come tu plátano/barrita a la hora exacta de ruta.",
+    meals: [
+      { id: "sab-des", name: "☀️ Desayuno (90' Pre-Bici · Bocata)", kcal: "510 kcal", desc: "70g pan integral + 125g queso Burgos 0% + 1 plátano mediano + 150ml leche de soja." },
+      { id: "sab-int", name: "🚴‍♂️ Intra-Entreno (En Ruta 2h)", kcal: "350 kcal", desc: "1 bidón isotónico (30g CH) + 1 plátano o barrita de cereales a la hora de bici (35g CH)." },
+      { id: "sab-com", name: "🍽️ Comida (Post-Brick)", kcal: "640 kcal", desc: "90g pasta (seco) + 40g soja texturizada + 300g verduras + 100g tomate natural + 5ml AOVE + 15g queso + 7g Creatina." },
+      { id: "sab-cen", name: "🌙 Merienda + Cena Ligera", kcal: "680 kcal", desc: "Merienda: 1,5 yogures +Proteín + manzana. Cena: 225g patata asada + 200g Burgos 0% + 150g claras + 350g ensalada + 15g choc &gt;80%." }
+    ]
+  },
+  domingo: {
+    title: "DOMINGO · TIRADA LARGA PIE",
+    badge: "1H 05M · Z2 (135-150 PPM)",
+    badgeClass: "badge-lime",
+    workout: [
+      "<strong>Rodaje Continuo (65 min · ~11 km):</strong> Terreno llano u ondulado suave.",
+      "<strong>Reto Mental:</strong> Prohibido bajar de <strong>5:50 min/km</strong>. Ritmo objetivo: <strong>5:50 - 6:10 /km</strong> con pulso en <strong>135 - 150 ppm</strong>.",
+      "<strong>Descarga:</strong> Cada 4ª semana bajamos volumen un 35% y te dejamos el domingo libre."
+    ],
+    tip: "Ir suave (140-145 ppm) tras la bici de ayer enseña a tu cuerpo a quemar grasa y protege tus articulaciones.",
+    meals: [
+      { id: "dom-des", name: "☀️ Desayuno (Día Cereales)", kcal: "465 kcal", desc: "50g Corn Flakes + 200g queso fresco batido 0% + 150ml leche de soja + 1 pieza de fruta mediana." },
+      { id: "dom-com", name: "🍽️ Comida", kcal: "620 kcal", desc: "150g gnocchi de patata + 100g seitán en dados + 350g calabacín/champiñones/cherry + 40g hummus + 7g Creatina." },
+      { id: "dom-mer", name: "🍓 Merienda", kcal: "245 kcal", desc: "130g queso fresco batido 0% + 140g piña en su jugo + 2 tortitas de arroz." },
+      { id: "dom-cen", name: "🌙 Cena (Cierre Limpio)", kcal: "565 kcal", desc: "75g pan integral/centeno + 250g claras + 1 huevo entero + 250ml gazpacho suave/ensalada + 50g aguacate." }
+    ]
+  }
+};
+
+// --- 2. DATOS MOCK GARMIN CONNECT ---
+let GARMIN_ACTIVITIES = [
+  { id: 101, type: 'running', icon: '🏃‍♂️', title: 'Tirada Larga Z2 Base', date: '06 Dic · 09:15', dist: '11.2 km', time: '1h 07m', pace: '5:58 /km', hr: '142 ppm', zone: 'Z2' },
+  { id: 102, type: 'cycling', icon: '🚴‍♂️', title: 'Ruta Fondo + Brick 15\'', date: '05 Dic · 08:30', dist: '54.5 km', time: '2h 02m', pace: '26.8 km/h', hr: '136 ppm', zone: 'Z2' },
+  { id: 103, type: 'swimming', icon: '🏊‍♂️', title: 'Piscina Técnica + Series 100m', date: '04 Dic · 18:45', dist: '1.000 m', time: '28m', pace: '2:26 /100m', hr: '139 ppm', zone: 'SWOLF 46' },
+  { id: 104, type: 'running', icon: '🏃‍♂️', title: 'Pista 6x800m Umbral', date: '02 Dic · 19:10', dist: '8.4 km', time: '48m', pace: '4:59 /km', hr: '169 ppm', zone: 'Z4' },
+  { id: 105, type: 'strength', icon: '🏋️‍♂️', title: 'Fuerza Torso + Core Triatlón', date: '03 Dic · 19:30', dist: '5 ejercicios', time: '36m', pace: 'RIR 2', hr: '118 ppm', zone: 'Z1' }
+];
+
+// --- 3. ESTADO EN LOCALSTORAGE ---
+const DEFAULT_PROFILE = {
+  name: 'Oriol',
+  race: 'IRONMAN 70.3',
+  date: '2027-07-11',
+  fcm: 197,
+  wStart: 85.0,
+  wGoal: 75.0,
+  kcal: 1900,
+  prot: 145,
+  avatar: ''
+};
+
+let profile = JSON.parse(localStorage.getItem('im703_profile_v2')) || DEFAULT_PROFILE;
+let checks = JSON.parse(localStorage.getItem('im703_checks_v1') || '{}');
+let weights = JSON.parse(localStorage.getItem('im703_weights_v2')) || [
+  { date: '2026-11-18', val: 85.0 },
+  { date: '2026-11-25', val: 84.5 },
+  { date: '2026-12-02', val: 84.1 },
+  { date: '2026-12-09', val: 83.6 }
+];
+
+let currentDay = 'lunes';
+let weightChartInstance = null;
+let sportChartInstance = null;
+
+// --- 4. NAVEGACIÓN Y MENÚ LATERAL ---
+function toggleDrawer(open) {
+  document.getElementById('drawer').classList.toggle('open', open);
+  document.getElementById('drawer-backdrop').classList.toggle('open', open);
+}
+
+function switchView(viewId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+
+  document.querySelectorAll('.nav-item, .drawer-link').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === viewId);
+  });
+
+  if (viewId === 'view-track') {
+    setTimeout(renderCharts, 50);
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// --- 5. PERFIL Y AVATAR ---
+function applyProfileUI() {
+  const initials = (profile.name || 'OR').substring(0, 2).toUpperCase();
+  const renderAv = (el) => {
+    el.innerHTML = profile.avatar ? `<img src="${profile.avatar}" alt="Avatar">` : initials;
+  };
+  renderAv(document.getElementById('top-avatar'));
+  renderAv(document.getElementById('drawer-avatar'));
+  renderAv(document.getElementById('prof-avatar'));
+
+  document.getElementById('top-name').textContent = profile.name;
+  document.getElementById('drawer-name').textContent = profile.name;
+  document.getElementById('drawer-goal').textContent = `Objetivo: ${profile.race}`;
+  document.getElementById('top-race-label').textContent = profile.race;
+  document.getElementById('hero-title').textContent = `${profile.name.toUpperCase()} · ROAD TO 113 KM`;
+
+  const raceDateObj = new Date(profile.date + 'T08:00:00');
+  const diffDays = Math.max(0, Math.ceil((raceDateObj - new Date()) / (1000 * 60 * 60 * 24)));
+  document.getElementById('days-left').textContent = diffDays;
+  document.getElementById('cd-badge').textContent = raceDateObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+
+  document.getElementById('kpi-kcal').textContent = Number(profile.kcal).toLocaleString('es-ES');
+  document.getElementById('kpi-prot').textContent = `${profile.prot}g`;
+  const targetDiff = (profile.wGoal - profile.wStart).toFixed(0);
+  document.getElementById('kpi-weight').textContent = `${targetDiff} kg`;
+
+  // Rellenar inputs de perfil
+  document.getElementById('prof-name').value = profile.name;
+  document.getElementById('prof-race').value = profile.race;
+  document.getElementById('prof-date').value = profile.date;
+  document.getElementById('prof-fcm').value = profile.fcm;
+  document.getElementById('prof-w-start').value = profile.wStart;
+  document.getElementById('prof-w-goal').value = profile.wGoal;
+  document.getElementById('prof-kcal').value = profile.kcal;
+  document.getElementById('prof-prot').value = profile.prot;
+}
+
+function handleAvatarUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const maxSize = 220;
+      let w = img.width, h = img.height;
+      if (w > h) { if (w > maxSize) { h *= maxSize / w; w = maxSize; } }
+      else { if (h > maxSize) { w *= maxSize / h; h = maxSize; } }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      profile.avatar = canvas.toDataURL('image/jpeg', 0.82);
+      localStorage.setItem('im703_profile_v2', JSON.stringify(profile));
+      applyProfileUI();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveProfile() {
+  profile.name = document.getElementById('prof-name').value || 'Oriol';
+  profile.race = document.getElementById('prof-race').value || 'IRONMAN 70.3';
+  profile.date = document.getElementById('prof-date').value || '2027-07-11';
+  profile.fcm = parseInt(document.getElementById('prof-fcm').value) || 197;
+  profile.wStart = parseFloat(document.getElementById('prof-w-start').value) || 85.0;
+  profile.wGoal = parseFloat(document.getElementById('prof-w-goal').value) || 75.0;
+  profile.kcal = parseInt(document.getElementById('prof-kcal').value) || 1900;
+  profile.prot = parseInt(document.getElementById('prof-prot').value) || 145;
+
+  localStorage.setItem('im703_profile_v2', JSON.stringify(profile));
+  applyProfileUI();
+  alert('Perfil actualizado correctamente.');
+}
+
+// --- 6. PLAN DIARIO ---
+function renderDay(dayKey) {
+  currentDay = dayKey;
+  const d = PLAN_DATA[dayKey];
+  const woCheckId = dayKey + '-wo';
+  const woDone = !!checks[woCheckId];
+
+  const woHtml = d.workout.map(item => `<div class="wo-block">${item}</div>`).join('');
+  const mealsHtml = d.meals.map(m => {
+    const isDone = !!checks[m.id];
+    return `
+      <div class="check-item ${isDone ? 'checked' : ''}" onclick="toggleCheck('${m.id}')">
+        <div class="chk-box">${isDone ? '✓' : ''}</div>
+        <div style="flex:1;">
+          <div class="meal-meta">
+            <span class="meal-name">${m.name}</span>
+            <span class="meal-kcal">${m.kcal}</span>
+          </div>
+          <div class="meal-desc">${m.desc}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('day-content').innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">⚡ ${d.title}</div>
+        <span class="badge ${d.badgeClass}">${d.badge}</span>
+      </div>
+      ${woHtml}
+      <div class="coach-note"><strong>Coach:</strong> ${d.tip}</div>
+      <div class="check-item ${woDone ? 'checked' : ''}" style="margin-top:12px;" onclick="toggleCheck('${woCheckId}')">
+        <div class="chk-box">${woDone ? '✓' : ''}</div>
+        <div style="flex:1;">
+          <div class="meal-meta">
+            <span class="meal-name" style="color:var(--cyan);">Marcar Entrenamiento Completado</span>
+            <span class="meal-kcal">GARMIN SYNC</span>
+          </div>
+          <div class="meal-desc">Toca aquí cuando termines la sesión o el descanso activo de hoy.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🥗 Checklist Combustible</div>
+        <span class="badge badge-lime">${profile.kcal} KCAL</span>
+      </div>
+      ${mealsHtml}
+    </div>
+  `;
+  updateProgress(dayKey);
+}
+
+function toggleCheck(id) {
+  checks[id] = !checks[id];
+  localStorage.setItem('im703_checks_v1', JSON.stringify(checks));
+  renderDay(currentDay);
+}
+
+function updateProgress(dayKey) {
+  const d = PLAN_DATA[dayKey];
+  const ids = [dayKey + '-wo', ...d.meals.map(m => m.id)];
+  const doneCount = ids.filter(id => checks[id]).length;
+  const pct = Math.round((doneCount / ids.length) * 100);
+  document.getElementById('day-prog-bar').style.width = pct + '%';
+  document.getElementById('day-prog-pct').textContent = pct + '%';
+}
+
+function selectDay(dayKey, btn) {
+  document.querySelectorAll('.day-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderDay(dayKey);
+}
+
+function resetChecks() {
+  checks = {};
+  localStorage.setItem('im703_checks_v1', JSON.stringify(checks));
+  renderDay(currentDay);
+}
+
+// --- 7. GARMIN ACTIVIDADES ---
+function renderGarminActivities(filter = 'all') {
+  const list = document.getElementById('garmin-list');
+  const filtered = filter === 'all' ? GARMIN_ACTIVITIES : GARMIN_ACTIVITIES.filter(a => a.type === filter);
+  list.innerHTML = filtered.map(a => `
+    <div class="act-card">
+      <div class="act-top">
+        <div>
+          <div class="act-title">${a.icon} ${a.title}</div>
+          <div class="act-date">${a.date}</div>
+        </div>
+        <span class="badge badge-cyan">${a.zone}</span>
+      </div>
+      <div class="act-metrics">
+        <div class="act-m"><span>Distancia</span><strong>${a.dist}</strong></div>
+        <div class="act-m"><span>Tiempo</span><strong>${a.time}</strong></div>
+        <div class="act-m"><span>Ritmo/Vel</span><strong>${a.pace}</strong></div>
+        <div class="act-m"><span>Pulso Med</span><strong>${a.hr}</strong></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterActivities(type, btn) {
+  document.querySelectorAll('.f-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderGarminActivities(type);
+}
+
+function simulateGarminSync() {
+  const newAct = {
+    id: Date.now(),
+    type: 'swimming',
+    icon: '🏊‍♂️',
+    title: 'Natación Aeróbica Z2 (Sync)',
+    date: 'Hoy · Recién sincronizado',
+    dist: '1.200 m',
+    time: '32m',
+    pace: '2:31 /100m',
+    hr: '136 ppm',
+    zone: 'Z2'
+  };
+  GARMIN_ACTIVITIES.unshift(newAct);
+  renderGarminActivities('all');
+}
+
+// --- 8. PESO Y GRÁFICAS EVOLUTIVAS ---
+function renderWeights() {
+  const list = document.getElementById('w-list');
+  weights.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  if (weights.length === 0) {
+    list.innerHTML = '<div style="font-size:0.82rem; color:var(--subtle); padding:10px 0;">Aún no has registrado ningún pesaje.</div>';
+    return;
+  }
+  const startW = weights[0].val;
+  const latestW = weights[weights.length - 1].val;
+  const totalDiff = (latestW - startW).toFixed(1);
+  document.getElementById('weight-delta-badge').textContent = `${totalDiff > 0 ? '+' : ''}${totalDiff} KG TOTAL`;
+
+  list.innerHTML = weights.slice().reverse().map((w, idx) => {
+    const diff = (w.val - startW).toFixed(1);
+    const diffTxt = diff == 0 ? 'Inicio' : (diff > 0 ? `+${diff} kg` : `${diff} kg`);
+    const color = diff <= 0 ? 'var(--lime)' : 'var(--rose)';
+    const fDate = new Date(w.date + 'T08:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    return `
+      <div class="w-row">
+        <span><strong>${fDate}</strong></span>
+        <span><strong>${w.val.toFixed(1)} kg</strong> <span style="color:${color}; font-weight:800; margin-left:6px;">(${diffTxt})</span></span>
+      </div>`;
+  }).join('');
+}
+
+function addWeight() {
+  const inp = document.getElementById('w-input');
+  const dateInp = document.getElementById('w-date');
+  const val = parseFloat(inp.value);
+  if (!val || val < 40 || val > 200) return;
+
+  const dateVal = dateInp.value || new Date().toISOString().split('T')[0];
+  weights.push({ date: dateVal, val: val });
+  localStorage.setItem('im703_weights_v2', JSON.stringify(weights));
+  inp.value = '';
+  renderWeights();
+  renderCharts();
+}
+
+function renderCharts() {
+  if (typeof Chart === 'undefined') return;
+
+  // Gráfica de Peso
+  const ctxW = document.getElementById('weightChart').getContext('2d');
+  if (weightChartInstance) weightChartInstance.destroy();
+
+  const labels = weights.map(w => new Date(w.date + 'T08:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }));
+  const dataVals = weights.map(w => w.val);
+  const startVal = dataVals[0] || profile.wStart;
+  const idealTrend = dataVals.map((_, i) => +(startVal - (i * 0.5)).toFixed(2));
+
+  weightChartInstance = new Chart(ctxW, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Peso Real (kg)',
+          data: dataVals,
+          borderColor: '#A3E635',
+          backgroundColor: 'rgba(163, 230, 53, 0.16)',
+          borderWidth: 3,
+          pointBackgroundColor: '#A3E635',
+          pointRadius: 4,
+          fill: true,
+          tension: 0.3
+        },
+        {
+          label: 'Ritmo Ideal (-0.5 kg/sem)',
+          data: idealTrend,
+          borderColor: '#22D3EE',
+          borderDash: [5, 5],
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#A1A1AA', font: { size: 11, weight: 'bold' } } }
+      },
+      scales: {
+        x: { ticks: { color: '#71717A' }, grid: { color: '#222226' } },
+        y: { ticks: { color: '#71717A' }, grid: { color: '#222226' } }
+      }
+    }
+  });
+
+  // Gráfica de Volumen por Deporte
+  const ctxS = document.getElementById('sportChart').getContext('2d');
+  if (sportChartInstance) sportChartInstance.destroy();
+
+  sportChartInstance = new Chart(ctxS, {
+    type: 'bar',
+    data: {
+      labels: ['Natación', 'Ciclismo', 'Carrera', 'Fuerza'],
+      datasets: [{
+        label: 'Horas Planificadas / Sem',
+        data: [1.2, 3.0, 2.2, 1.2],
+        backgroundColor: ['#22D3EE', '#A3E635', '#FBBF24', '#FB7185'],
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#A1A1AA', font: { weight: 'bold' } }, grid: { display: false } },
+        y: { ticks: { color: '#71717A' }, grid: { color: '#222226' } }
+      }
+    }
+  });
+}
+
+// --- INICIALIZACIÓN ---
+document.getElementById('w-date').value = new Date().toISOString().split('T')[0];
+applyProfileUI();
+renderWeights();
+renderGarminActivities('all');
+
+const dayMap = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const todayKey = dayMap[new Date().getDay()];
+const initialPill = document.querySelector(`.day-pill[data-day="${todayKey}"]`);
+if (initialPill) selectDay(todayKey, initialPill);
+else renderDay('lunes');
+
+// Registrar Service Worker para PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
