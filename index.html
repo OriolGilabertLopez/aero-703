@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>IRONMAN 70.3 · AERO TELEMETRY</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg: #0E0E10;
@@ -55,11 +56,7 @@
     align-items: center;
     justify-content: space-between;
   }
-  .topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
   .menu-btn {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -73,18 +70,8 @@
     font-size: 1.15rem;
     cursor: pointer;
   }
-  .brand-title {
-    font-size: 0.85rem;
-    font-weight: 900;
-    letter-spacing: 0.6px;
-    color: var(--lime);
-  }
-  .brand-sub {
-    font-size: 0.68rem;
-    color: var(--muted);
-    display: block;
-    margin-top: -2px;
-  }
+  .brand-title { font-size: 0.85rem; font-weight: 900; letter-spacing: 0.6px; color: var(--lime); }
+  .brand-sub { font-size: 0.68rem; color: var(--muted); display: block; margin-top: -2px; }
   .topbar-profile {
     display: flex;
     align-items: center;
@@ -111,10 +98,7 @@
     overflow: hidden;
   }
   .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-  .topbar-name {
-    font-size: 0.76rem;
-    font-weight: 800;
-  }
+  .topbar-name { font-size: 0.76rem; font-weight: 800; }
 
   /* SIDE DRAWER MENU */
   .drawer-backdrop {
@@ -180,10 +164,7 @@
     text-align: left;
     margin-bottom: 4px;
   }
-  .drawer-link.active, .drawer-link:hover {
-    background: var(--lime-dim);
-    color: var(--lime);
-  }
+  .drawer-link.active, .drawer-link:hover { background: var(--lime-dim); color: var(--lime); }
   .sync-status-box {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -192,7 +173,7 @@
     font-size: 0.76rem;
     color: var(--muted);
   }
-  .dot-online {
+  .dot-status {
     display: inline-block;
     width: 8px;
     height: 8px;
@@ -200,12 +181,36 @@
     background: var(--amber);
     margin-right: 6px;
   }
+  .dot-status.connected { background: var(--lime); box-shadow: 0 0 8px var(--lime); }
 
-  .app-shell {
-    max-width: 780px;
-    margin: 0 auto;
-    padding: 14px 14px 20px;
+  /* POPUP MODAL FOR NON-WEIGH-IN DAY */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(6px);
+    z-index: 300;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
   }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--surface);
+    border: 1px solid var(--amber);
+    border-radius: 20px;
+    padding: 20px;
+    max-width: 400px;
+    width: 100%;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+  }
+  .modal-title { font-size: 1.05rem; font-weight: 900; color: var(--amber); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .modal-body { font-size: 0.85rem; color: #E4E4E7; margin-bottom: 16px; line-height: 1.5; }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions button { flex: 1; }
+
+  .app-shell { max-width: 780px; margin: 0 auto; padding: 14px 14px 20px; }
 
   /* HERO TELEMETRY HEADER */
   .hero {
@@ -224,19 +229,8 @@
     height: 3px;
     background: linear-gradient(90deg, var(--lime), var(--cyan));
   }
-  .hero-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-  .telemetry-tag {
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 1px;
-    color: var(--lime);
-    text-transform: uppercase;
-  }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .telemetry-tag { font-size: 0.7rem; font-weight: 800; letter-spacing: 1px; color: var(--lime); text-transform: uppercase; }
   .countdown-pill {
     background: var(--cyan-dim);
     color: var(--cyan);
@@ -246,63 +240,23 @@
     padding: 3px 9px;
     border-radius: 999px;
   }
-  .hero h1 {
-    font-size: 1.35rem;
-    font-weight: 900;
-    letter-spacing: -0.4px;
-    margin-bottom: 2px;
-  }
-  .hero-sub {
-    font-size: 0.8rem;
-    color: var(--muted);
-    margin-bottom: 14px;
-  }
+  .hero h1 { font-size: 1.35rem; font-weight: 900; letter-spacing: -0.4px; margin-bottom: 2px; }
+  .hero-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 14px; }
 
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-  @media (max-width: 420px) {
-    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  .kpi-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 8px;
-    text-align: center;
-  }
-  .kpi-val {
-    font-size: 1.05rem;
-    font-weight: 900;
-    color: var(--lime);
-    font-variant-numeric: tabular-nums;
-  }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 420px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .kpi-val { font-size: 1.05rem; font-weight: 900; color: var(--lime); font-variant-numeric: tabular-nums; }
   .kpi-val.cyan { color: var(--cyan); }
   .kpi-val.amber { color: var(--amber); }
-  .kpi-lbl {
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 2px;
-  }
+  .kpi-lbl { font-size: 0.65rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
 
   /* VIEWS */
   .view { display: none; }
   .view.active { display: block; }
 
   /* DAY SELECTOR STRIP */
-  .day-strip {
-    display: flex;
-    gap: 7px;
-    overflow-x: auto;
-    padding: 2px 0 10px;
-    margin-bottom: 10px;
-    scrollbar-width: none;
-  }
+  .day-strip { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 10px; scrollbar-width: none; }
   .day-strip::-webkit-scrollbar { display: none; }
   .day-pill {
     flex: 1;
@@ -334,79 +288,25 @@
     gap: 12px;
   }
   .prog-info { font-size: 0.8rem; font-weight: 700; }
-  .prog-track {
-    flex: 1;
-    height: 8px;
-    background: var(--bg);
-    border-radius: 999px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  .prog-bar {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, var(--lime), var(--cyan));
-    transition: width 0.25s ease;
-  }
+  .prog-track { flex: 1; height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .prog-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--lime), var(--cyan)); transition: width 0.25s ease; }
   .prog-pct { font-size: 0.82rem; font-weight: 900; color: var(--lime); min-width: 38px; text-align: right; }
 
   /* CARDS & BADGES */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    padding: 16px;
-    margin-bottom: 14px;
-  }
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .card-title {
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: 0.2px;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .badge {
-    font-size: 0.68rem;
-    font-weight: 800;
-    padding: 4px 9px;
-    border-radius: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    white-space: nowrap;
-  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .card-title { font-size: 0.95rem; font-weight: 800; letter-spacing: 0.2px; display: flex; align-items: center; gap: 7px; }
+  .badge { font-size: 0.68rem; font-weight: 800; padding: 4px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
   .badge-cyan { background: var(--cyan-dim); color: var(--cyan); }
   .badge-lime { background: var(--lime-dim); color: var(--lime); }
   .badge-amber { background: var(--amber-dim); color: var(--amber); }
   .badge-rose { background: var(--rose-dim); color: var(--rose); }
 
   /* WORKOUT & CHECKLIST */
-  .wo-block {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 11px 12px;
-    margin-bottom: 8px;
-    font-size: 0.86rem;
-  }
+  .wo-block { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; font-size: 0.86rem; }
   .wo-block:last-of-type { margin-bottom: 0; }
   .wo-block strong { color: var(--cyan); }
-  .coach-note {
-    margin-top: 10px;
-    background: var(--cyan-dim);
-    border-left: 3px solid var(--cyan);
-    padding: 10px 12px;
-    border-radius: 8px;
-    font-size: 0.82rem;
-    color: #E4E4E7;
-  }
+  .coach-note { margin-top: 10px; background: var(--cyan-dim); border-left: 3px solid var(--cyan); padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; color: #E4E4E7; }
 
   .check-item {
     display: flex;
@@ -443,13 +343,7 @@
   .meal-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.42; }
 
   /* GARMIN ACTIVITIES */
-  .filter-pills {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    margin-bottom: 12px;
-    scrollbar-width: none;
-  }
+  .filter-pills { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }
   .f-pill {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -461,111 +355,61 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  .f-pill.active {
-    background: var(--cyan-dim);
-    border-color: var(--cyan);
-    color: var(--cyan);
-  }
-  .act-card {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 13px;
-    margin-bottom: 10px;
-  }
-  .act-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 8px;
-  }
+  .f-pill.active { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
+  .act-card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
+  .act-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
   .act-title { font-size: 0.9rem; font-weight: 800; }
   .act-date { font-size: 0.72rem; color: var(--muted); }
-  .act-metrics {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-  .act-m {
-    background: var(--surface);
-    padding: 6px;
-    border-radius: 8px;
-    text-align: center;
-  }
+  .act-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .act-m { background: var(--surface); padding: 6px; border-radius: 8px; text-align: center; }
   .act-m span { display: block; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
   .act-m strong { font-size: 0.82rem; color: var(--text); }
 
   /* CHARTS & STATS */
-  .chart-wrap {
-    position: relative;
-    height: 230px;
-    width: 100%;
-    margin-top: 8px;
-  }
+  .chart-wrap { position: relative; height: 230px; width: 100%; margin-top: 8px; }
 
   /* FORMS & INPUTS */
-  .form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 12px;
+  .section-divider {
+    font-size: 0.75rem;
+    font-weight: 900;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin: 16px 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--border);
   }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
   @media (max-width: 480px) {
     .form-grid { grid-template-columns: 1fr; }
+    .form-grid-4 { grid-template-columns: repeat(2, 1fr); }
   }
-  .field label {
-    display: block;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--muted);
-    margin-bottom: 4px;
-    text-transform: uppercase;
-  }
-  .input-box {
+  .field label { display: block; font-size: 0.7rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+  .input-box, select.input-box {
     width: 100%;
     background: var(--bg);
     border: 1px solid var(--border);
     color: var(--text);
     padding: 10px 12px;
     border-radius: 11px;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     font-weight: 600;
+    appearance: none;
   }
-  .weight-form {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
+  select.input-box {
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+    padding-right: 32px;
   }
-  .btn-lime {
-    background: var(--lime);
-    color: #090D16;
-    border: none;
-    padding: 11px 16px;
-    border-radius: 11px;
-    font-weight: 900;
-    font-size: 0.84rem;
-    cursor: pointer;
-  }
-  .btn-cyan {
-    background: var(--cyan-dim);
-    color: var(--cyan);
-    border: 1px solid rgba(34, 211, 238, 0.35);
-    padding: 10px 14px;
-    border-radius: 11px;
-    font-weight: 800;
-    font-size: 0.82rem;
-    cursor: pointer;
-  }
-  .btn-ghost {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    padding: 7px 12px;
-    border-radius: 9px;
-    font-size: 0.76rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
+  .weight-form { display: flex; gap: 8px; margin-bottom: 12px; }
+  .btn-lime { background: var(--lime); color: #090D16; border: none; padding: 11px 16px; border-radius: 11px; font-weight: 900; font-size: 0.84rem; cursor: pointer; }
+  .btn-cyan { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.35); padding: 10px 14px; border-radius: 11px; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 12px; border-radius: 9px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+  
+  /* WEIGHT HISTORY ROWS WITH EDIT/DELETE */
   .w-row {
     display: flex;
     justify-content: space-between;
@@ -573,18 +417,44 @@
     padding: 9px 11px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 10px;
     margin-bottom: 6px;
     font-size: 0.84rem;
   }
-
-  /* PROFILE AVATAR UPLOAD */
-  .profile-hero {
+  .w-actions { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
+  .icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 16px;
+    justify-content: center;
+    font-size: 0.78rem;
+    cursor: pointer;
   }
+  .icon-btn.edit:hover { border-color: var(--cyan); color: var(--cyan); }
+  .icon-btn.del:hover { border-color: var(--rose); color: var(--rose); }
+
+  /* DYNAMIC METABOLIC SUMMARY IN PROFILE */
+  .tdee-banner {
+    background: linear-gradient(135deg, rgba(163,230,53,0.12) 0%, rgba(34,211,238,0.12) 100%);
+    border: 1px solid rgba(163, 230, 53, 0.35);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+  .tdee-item span { display: block; font-size: 0.65rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .tdee-item strong { font-size: 1.05rem; font-weight: 900; color: var(--text); }
+
+  /* PROFILE AVATAR UPLOAD */
+  .profile-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
   .avatar-lg {
     width: 76px;
     height: 76px;
@@ -603,24 +473,12 @@
   .avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
 
   /* EQUIVALENCES & ZONES */
-  .eq-group {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 13px;
-    margin-bottom: 10px;
-  }
+  .eq-group { background: var(--bg); border: 1px solid var(--border); border-radius: 13px; padding: 13px; margin-bottom: 10px; }
   .eq-group h4 { color: var(--lime); font-size: 0.88rem; margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.4px; }
   .eq-group ul { padding-left: 16px; font-size: 0.83rem; color: #D4D4D8; }
   .eq-group li { margin-bottom: 5px; }
 
-  .zone-card {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 12px;
-    margin-bottom: 9px;
-  }
+  .zone-card { background: var(--bg); border: 1px solid var(--border); border-radius: 13px; padding: 12px; margin-bottom: 9px; }
   .zone-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .zone-name { font-weight: 800; font-size: 0.9rem; }
   .zone-hr { font-weight: 900; font-size: 0.82rem; color: var(--cyan); }
@@ -661,6 +519,20 @@
 </head>
 <body>
 
+<!-- MODAL AVISO DÍA DE PESAJE -->
+<div class="modal-overlay" id="weigh-modal">
+  <div class="modal-box">
+    <div class="modal-title">⚠️ Día fuera de protocolo</div>
+    <div class="modal-body" id="weigh-modal-msg">
+      Hoy no es tu día oficial de pesaje. Pesar fuera de día puede reflejar retención de líquidos o glucógeno tras entrenar. ¿Quieres registrarlo igualmente?
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeWeighModal()">Cancelar</button>
+      <button class="btn-lime" onclick="confirmWeightSave()">Guardar igualmente</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOP NAVIGATION BAR -->
 <div class="topbar">
   <div class="topbar-left">
@@ -684,7 +556,7 @@
       <div class="avatar-md" id="drawer-avatar">OR</div>
       <div>
         <div style="font-weight:900; font-size:0.95rem;" id="drawer-name">Oriol</div>
-        <div style="font-size:0.75rem; color:var(--lime);" id="drawer-goal">Objetivo: Ironman 70.3</div>
+        <div style="font-size:0.75rem; color:var(--lime);" id="drawer-goal">Objetivo: Perder grasa</div>
       </div>
     </div>
     <button class="drawer-link active" data-view="view-hoy" onclick="switchView('view-hoy'); toggleDrawer(false)">⚡ Plan Diario &amp; Dieta</button>
@@ -692,12 +564,12 @@
     <button class="drawer-link" data-view="view-track" onclick="switchView('view-track'); toggleDrawer(false)">📈 Evolución &amp; Peso</button>
     <button class="drawer-link" data-view="view-equiv" onclick="switchView('view-equiv'); toggleDrawer(false)">🔄 Intercambios Dieta</button>
     <button class="drawer-link" data-view="view-zonas" onclick="switchView('view-zonas'); toggleDrawer(false)">💓 Zonas de Pulso</button>
-    <button class="drawer-link" data-view="view-perfil" onclick="switchView('view-perfil'); toggleDrawer(false)">👤 Mi Perfil &amp; Cloud</button>
+    <button class="drawer-link" data-view="view-perfil" onclick="switchView('view-perfil'); toggleDrawer(false)">👤 Mi Perfil &amp; Biometría</button>
   </div>
 
   <div class="sync-status-box">
-    <div><span class="dot-online"></span><strong>Modo Local (Fase 1)</strong></div>
-    <div style="margin-top:4px;">Listo para conectar con Supabase &amp; Garmin API en Fase 2.</div>
+    <div><span class="dot-status" id="cloud-dot"></span><strong id="cloud-label">Conectando Supabase...</strong></div>
+    <div style="margin-top:4px;" id="cloud-sub">Sincronización automática en PostgreSQL.</div>
   </div>
 </aside>
 
@@ -706,11 +578,11 @@
   <!-- HERO TELEMETRY -->
   <header class="hero">
     <div class="hero-top">
-      <span class="telemetry-tag">⚡ AERO TELEMETRY · IRONMAN 70.3</span>
+      <span class="telemetry-tag" id="hero-tag">⚡ AERO TELEMETRY · INTERMEDIO</span>
       <span class="countdown-pill" id="cd-badge">11 JUL 2027</span>
     </div>
     <h1 id="hero-title">ORIOL · ROAD TO 113 KM</h1>
-    <div class="hero-sub" id="hero-sub">Plan Ovolactovegetariano (1.900 kcal) + Entrenamiento Calibrado Garmin</div>
+    <div class="hero-sub" id="hero-sub">Objetivo: Perder grasa · Actividad: Sedentario + Entrenos</div>
     <div class="kpi-grid">
       <div class="kpi-box">
         <div class="kpi-val" id="days-left">212</div>
@@ -718,11 +590,11 @@
       </div>
       <div class="kpi-box">
         <div class="kpi-val cyan" id="kpi-kcal">1.900</div>
-        <div class="kpi-lbl">Kcal / Día</div>
+        <div class="kpi-lbl">Kcal Objetivo</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-val" id="kpi-prot">145g</div>
-        <div class="kpi-lbl">Proteína</div>
+        <div class="kpi-val" id="kpi-tdee">2.380</div>
+        <div class="kpi-lbl">Gasto Real Est.</div>
       </div>
       <div class="kpi-box">
         <div class="kpi-val amber" id="kpi-weight">-10 kg</div>
@@ -757,9 +629,9 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">⌚ Historial Garmin Connect</div>
-        <button class="btn-cyan" onclick="simulateGarminSync()">↻ Sincronizar</button>
+        <button class="btn-cyan" onclick="refreshFromCloud()">↻ Actualizar</button>
       </div>
-      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Vista previa con datos reales de referencia. En la Fase 2 se alimentará automáticamente desde tu cuenta de Garmin Connect.</p>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Sesiones almacenadas en tu nube Supabase. Al completar entrenos o sincronizar Garmin, tu gasto calórico semanal del perfil se recalcula solo.</p>
 
       <div class="filter-pills">
         <button class="f-pill active" onclick="filterActivities('all', this)">Todas</button>
@@ -797,21 +669,21 @@
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">⚖️ Añadir Pesaje Semanal</div>
-        <span class="badge badge-amber">MIÉRCOLES AYUNAS</span>
+        <div class="card-title" id="weight-form-title">⚖️ Registrar / Editar Peso</div>
+        <span class="badge badge-amber" id="weigh-day-badge">DÍA: MIÉRCOLES</span>
       </div>
-      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Ritmo óptimo: <strong>-0,4 a -0,6 kg/semana</strong>. Registra tu peso tras levantarte.</p>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Puedes editar o borrar cualquier registro tocando los iconos de la derecha. Si registras en un día distinto al oficial, te avisaremos antes de guardar.</p>
 
       <div class="weight-form">
         <input type="date" id="w-date" class="input-box" style="max-width: 145px;">
         <input type="number" step="0.1" id="w-input" class="input-box" placeholder="Ej. 83.8 kg">
-        <button class="btn-lime" onclick="addWeight()">+ GUARDAR</button>
+        <button class="btn-lime" id="btn-save-weight" onclick="requestSaveWeight()">+ GUARDAR</button>
       </div>
 
       <div id="w-list"></div>
 
       <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:0.75rem; color:var(--subtle);">Sincronizado en almacenamiento local</span>
+        <span style="font-size:0.75rem; color:var(--subtle);">Sincronizado con Supabase Cloud</span>
         <button class="btn-ghost" onclick="resetChecks()">Reiniciar checks semana</button>
       </div>
     </div>
@@ -822,7 +694,7 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">🔄 Intercambios Ovolactovegetarianos</div>
-        <span class="badge badge-lime">1.900 KCAL</span>
+        <span class="badge badge-lime" id="equiv-kcal-badge">1.900 KCAL</span>
       </div>
       <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">Cambia cualquier alimento por otro de su mismo grupo (o mézclalos al 50%) respetando pesos en seco/crudo:</p>
 
@@ -874,7 +746,7 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">💓 Zonas Calibradas Garmin</div>
-        <span class="badge badge-cyan">FC MÁX 197 PPM</span>
+        <span class="badge badge-cyan" id="zonas-fcm-badge">FC MÁX 197 PPM</span>
       </div>
       <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">Calculadas con tus 177 sesiones reales (10K en 5:00/km y natación a 2:16-2:21/100m) para usar con tu banda de pecho:</p>
 
@@ -920,12 +792,12 @@
     </div>
   </section>
 
-  <!-- VIEW 6: PERFIL Y CONEXIONES -->
+  <!-- VIEW 6: PERFIL, BIOMETRÍA Y OBJETIVOS -->
   <section id="view-perfil" class="view">
     <div class="card">
       <div class="card-header">
-        <div class="card-title">👤 Perfil del Triatleta</div>
-        <span class="badge badge-lime">PWA ACTIVA</span>
+        <div class="card-title">👤 Perfil Biométrico &amp; Objetivos</div>
+        <span class="badge badge-lime">AUTO-CALIBRADO</span>
       </div>
 
       <div class="profile-hero">
@@ -933,59 +805,141 @@
         <div>
           <label for="avatar-upload" class="btn-cyan" style="display:inline-block;">📷 Cambiar foto</label>
           <input type="file" id="avatar-upload" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
-          <div style="font-size:0.75rem; color:var(--muted); margin-top:6px;">Se optimiza automáticamente para móvil y nube.</div>
+          <div style="font-size:0.75rem; color:var(--muted); margin-top:6px;">Se sincroniza en tu base de datos Supabase.</div>
         </div>
       </div>
 
+      <!-- BANNER DINÁMICO QUE SE ACTUALIZA CON LOS ENTRENOS -->
+      <div class="tdee-banner">
+        <div class="tdee-item">
+          <span>Metabolismo Basal</span>
+          <strong id="calc-bmr">1.815 kcal</strong>
+        </div>
+        <div class="tdee-item">
+          <span>Bonus Entrenos Sem.</span>
+          <strong id="calc-wo-bonus" style="color:var(--cyan);">+0 kcal/d</strong>
+        </div>
+        <div class="tdee-item">
+          <span>Gasto Total (TDEE)</span>
+          <strong id="calc-tdee" style="color:var(--lime);">2.178 kcal</strong>
+        </div>
+      </div>
+
+      <div class="section-divider">1. Datos Personales &amp; Evento</div>
       <div class="form-grid">
         <div class="field">
           <label>Nombre</label>
           <input type="text" id="prof-name" class="input-box" value="Oriol">
         </div>
         <div class="field">
-          <label>Carrera Objetivo</label>
+          <label>Sexo Biológico</label>
+          <select id="prof-sex" class="input-box" onchange="recalculateMetabolism()">
+            <option value="hombre">Hombre</option>
+            <option value="mujer">Mujer</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Altura (cm)</label>
+          <input type="number" id="prof-height" class="input-box" value="178" onchange="recalculateMetabolism()">
+        </div>
+        <div class="field">
+          <label>Día Oficial de Pesaje</label>
+          <select id="prof-weigh-day" class="input-box">
+            <option value="1">Lunes</option>
+            <option value="2">Martes</option>
+            <option value="3" selected>Miércoles (Recomendado)</option>
+            <option value="4">Jueves</option>
+            <option value="5">Viernes</option>
+            <option value="6">Sábado</option>
+            <option value="0">Domingo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Carrera / Reto</label>
           <input type="text" id="prof-race" class="input-box" value="IRONMAN 70.3">
         </div>
         <div class="field">
-          <label>Fecha Carrera</label>
+          <label>Fecha Objetivo</label>
           <input type="date" id="prof-date" class="input-box" value="2027-07-11">
+        </div>
+      </div>
+
+      <div class="section-divider">2. Objetivo, Experiencia &amp; Actividad Diaria</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Objetivo Principal</label>
+          <select id="prof-goal" class="input-box" onchange="recalculateMetabolism()">
+            <option value="perder_grasa">Perder grasa</option>
+            <option value="ganar_musculo">Ganar masa muscular</option>
+            <option value="mejorar_resistencia">Mejorar resistencia</option>
+            <option value="ganar_fuerza">Ganar fuerza</option>
+            <option value="mantener_habito">Mantener el hábito</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Nivel de Experiencia</label>
+          <select id="prof-exp" class="input-box">
+            <option value="principiante">Principiante (aprendiendo básicos)</option>
+            <option value="intermedio">Intermedio (domina ejercicios básicos)</option>
+            <option value="avanzado">Avanzado (técnica y cargas altas)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Actividad Diaria (Fuera de Entreno)</label>
+          <select id="prof-activity" class="input-box" onchange="recalculateMetabolism()">
+            <option value="sedentario">Sedentario (oficina / &lt;5.000 pasos)</option>
+            <option value="ligero">Ligeramente activo (5.000 - 8.000 pasos)</option>
+            <option value="activo">Activo (8.000 - 11.000 pasos)</option>
+            <option value="muy_activo">Muy activo (trabajo físico / &gt;12.000 pasos)</option>
+          </select>
         </div>
         <div class="field">
           <label>FC Máxima (ppm)</label>
           <input type="number" id="prof-fcm" class="input-box" value="197">
         </div>
+      </div>
+
+      <div class="section-divider">3. Peso &amp; Metas Nutricionales</div>
+      <div class="form-grid">
         <div class="field">
           <label>Peso Inicial (kg)</label>
-          <input type="number" step="0.1" id="prof-w-start" class="input-box" value="85.0">
+          <input type="number" step="0.1" id="prof-w-start" class="input-box" value="85.0" onchange="recalculateMetabolism()">
         </div>
         <div class="field">
           <label>Peso Objetivo (kg)</label>
           <input type="number" step="0.1" id="prof-w-goal" class="input-box" value="75.0">
         </div>
         <div class="field">
-          <label>Kcal Diarias</label>
+          <label>Kcal Objetivo / Día</label>
           <input type="number" id="prof-kcal" class="input-box" value="1900">
         </div>
         <div class="field">
-          <label>Proteína Diaria (g)</label>
+          <label>Proteína Objetivo (g)</label>
           <input type="number" id="prof-prot" class="input-box" value="145">
         </div>
       </div>
 
-      <button class="btn-lime" style="width:100%;" onclick="saveProfile()">GUARDAR CAMBIOS DE PERFIL</button>
-    </div>
+      <div class="section-divider">4. Medidas Corporales (cm)</div>
+      <div class="form-grid-4">
+        <div class="field">
+          <label>Cintura (cm)</label>
+          <input type="number" step="0.5" id="prof-waist" class="input-box" placeholder="Ej. 88.0">
+        </div>
+        <div class="field">
+          <label>Cadera (cm)</label>
+          <input type="number" step="0.5" id="prof-hip" class="input-box" placeholder="Ej. 98.0">
+        </div>
+        <div class="field">
+          <label>Pecho (cm)</label>
+          <input type="number" step="0.5" id="prof-chest" class="input-box" placeholder="Ej. 102.0">
+        </div>
+        <div class="field">
+          <label>Brazo (cm)</label>
+          <input type="number" step="0.5" id="prof-arm" class="input-box" placeholder="Ej. 34.5">
+        </div>
+      </div>
 
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">🔌 Integraciones Cloud (Fase 2)</div>
-        <span class="badge badge-amber">PENDIENTE</span>
-      </div>
-      <div class="wo-block">
-        <strong>Supabase Database:</strong> Listo para vincular URL y Anon Key en Antigravity para sincronizar peso, dieta y avatar entre dispositivos.
-      </div>
-      <div class="wo-block">
-        <strong>Garmin Connect Personal API:</strong> Preparado para recibir entrenamientos vía GitHub Actions cada 2 horas.
-      </div>
+      <button class="btn-lime" id="btn-save-prof" style="width:100%; margin-top:6px;" onclick="saveProfile()">GUARDAR PERFIL EN LA NUBE</button>
     </div>
   </section>
 
@@ -1001,12 +955,18 @@
 </nav>
 
 <script>
-// --- 1. PLAN SEMANAL ---
+// --- 0. CONFIGURACIÓN SUPABASE ---
+const SUPABASE_URL = 'https://izqbojjsenzotvqtexep.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_GsYTMOEYb5JrSHsZgNPCsQ_QIIJry1o';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// --- 1. PLAN SEMANAL (CON GASTO CALÓRICO ESTIMADO POR SESIÓN) ---
 const PLAN_DATA = {
   lunes: {
     title: "LUNES · NATACIÓN + BOCATA",
     badge: "40 MIN · 1.200 M",
     badgeClass: "badge-cyan",
+    woKcal: 340,
     workout: [
       "<strong>Fuera del agua (5'):</strong> Rotaciones externas/internas de hombro con goma suave (3x15).",
       "<strong>Calentamiento (300 m):</strong> 200 m crol suave + 100 m espalda relajada.",
@@ -1026,6 +986,7 @@ const PLAN_DATA = {
     title: "MARTES · DESCANSO + CEREALES",
     badge: "RECUPERACIÓN · 1.800 KCAL",
     badgeClass: "badge-lime",
+    woKcal: 120,
     workout: [
       "<strong>Entrenamiento:</strong> Descanso deportivo total obligatorio.",
       "<strong>Oficina (9h sentado):</strong> Objetivo <strong>8.000 pasos</strong> (paseo de 25' tras comer).",
@@ -1043,6 +1004,7 @@ const PLAN_DATA = {
     title: "MIÉRCOLES · SERIES EN PISTA",
     badge: "50 MIN · Z4 (166-179 PPM)",
     badgeClass: "badge-amber",
+    woKcal: 560,
     workout: [
       "<strong>Calentamiento (15'):</strong> Trote suave (&lt; 148 ppm) por calle exterior + movilidad + 4 rectas de 60 m.",
       "<strong>Principal (Pista):</strong> <strong>6 x 800 m</strong> (2 vueltas) a <strong>3:56 - 4:04 / 800 m</strong> (ritmo 4:55 - 5:05 /km), desc. <strong>90 seg</strong> trote/caminar.",
@@ -1060,6 +1022,7 @@ const PLAN_DATA = {
     title: "JUEVES · RODILLO + GYM TORSO",
     badge: "90 MIN TOTAL · Z3 + FUERZA",
     badgeClass: "badge-cyan",
+    woKcal: 640,
     workout: [
       "<strong>Rodillo Bici (55'):</strong> 15' suave (&lt;130 ppm) + <strong>4 x 6 min</strong> en <strong>145-154 ppm (Z3)</strong> (3' a 95 rpm + 3' duro a 75-80 rpm), rec. 3' + 7' calma.",
       "<strong>Gym Torso (35' · RIR 2):</strong> Remo polea/mancuerna (3x10), Press banca mancuernas (3x10), Jalón pecho (3x10), Face pulls + goma hombro (3x15), Planchas (3 rondas)."
@@ -1076,6 +1039,7 @@ const PLAN_DATA = {
     title: "VIERNES · AGUA + GYM PIERNA",
     badge: "65 MIN TOTAL · Z2 + FUERZA",
     badgeClass: "badge-cyan",
+    woKcal: 490,
     workout: [
       "<strong>Natación (30' · 1.000 m):</strong> 200 m suave + <strong>6 x 100 m</strong> a <strong>2:25 - 2:30 /100 m</strong> (desc. 20 seg) + 200 m suave.",
       "<strong>Gym Pierna (35' · RIR 2-3):</strong> Sentadilla Goblet/multipower (3x8-10), Peso muerto rumano (3x10), Zancadas atrás (3x10/lado), Gemelos (3x15), Puente glúteo 1 pierna (2x12)."
@@ -1092,6 +1056,7 @@ const PLAN_DATA = {
     title: "SÁBADO · RUTA BICI + BRICK",
     badge: "2H 15M · Z2 ESTRICTA",
     badgeClass: "badge-lime",
+    woKcal: 1150,
     workout: [
       "<strong>Ciclismo Ruta (2 horas):</strong> Terreno ondulado manteniendo <strong>130 - 140 ppm (Z2)</strong>. Sin picarte en subidas. Cadencia 85-90 rpm.",
       "<strong>Transición Brick (15 min):</strong> Bajar de la bici y trotar seguido <strong>15' suaves</strong> (~6:00 - 6:15 /km) con paso corto y rápido (~168 spm)."
@@ -1108,6 +1073,7 @@ const PLAN_DATA = {
     title: "DOMINGO · TIRADA LARGA PIE",
     badge: "1H 05M · Z2 (135-150 PPM)",
     badgeClass: "badge-lime",
+    woKcal: 720,
     workout: [
       "<strong>Rodaje Continuo (65 min · ~11 km):</strong> Terreno llano u ondulado suave.",
       "<strong>Reto Mental:</strong> Prohibido bajar de <strong>5:50 min/km</strong>. Ritmo objetivo: <strong>5:50 - 6:10 /km</strong> con pulso en <strong>135 - 150 ppm</strong>.",
@@ -1123,40 +1089,192 @@ const PLAN_DATA = {
   }
 };
 
-// --- 2. DATOS MOCK GARMIN CONNECT ---
-let GARMIN_ACTIVITIES = [
-  { id: 101, type: 'running', icon: '🏃‍♂️', title: 'Tirada Larga Z2 Base', date: '06 Dic · 09:15', dist: '11.2 km', time: '1h 07m', pace: '5:58 /km', hr: '142 ppm', zone: 'Z2' },
-  { id: 102, type: 'cycling', icon: '🚴‍♂️', title: 'Ruta Fondo + Brick 15\'', date: '05 Dic · 08:30', dist: '54.5 km', time: '2h 02m', pace: '26.8 km/h', hr: '136 ppm', zone: 'Z2' },
-  { id: 103, type: 'swimming', icon: '🏊‍♂️', title: 'Piscina Técnica + Series 100m', date: '04 Dic · 18:45', dist: '1.000 m', time: '28m', pace: '2:26 /100m', hr: '139 ppm', zone: 'SWOLF 46' },
-  { id: 104, type: 'running', icon: '🏃‍♂️', title: 'Pista 6x800m Umbral', date: '02 Dic · 19:10', dist: '8.4 km', time: '48m', pace: '4:59 /km', hr: '169 ppm', zone: 'Z4' },
-  { id: 105, type: 'strength', icon: '🏋️‍♂️', title: 'Fuerza Torso + Core Triatlón', date: '03 Dic · 19:30', dist: '5 ejercicios', time: '36m', pace: 'RIR 2', hr: '118 ppm', zone: 'Z1' }
+const GOAL_LABELS = {
+  perder_grasa: 'Perder grasa',
+  ganar_musculo: 'Ganar masa muscular',
+  mejorar_resistencia: 'Mejorar resistencia',
+  ganar_fuerza: 'Ganar fuerza',
+  mantener_habito: 'Mantener el hábito'
+};
+
+const EXP_LABELS = {
+  principiante: 'PRINCIPIANTE',
+  intermedio: 'INTERMEDIO',
+  avanzado: 'AVANZADO'
+};
+
+const ACT_LABELS = {
+  sedentario: 'Sedentario',
+  ligero: 'Ligeramente activo',
+  activo: 'Activo',
+  muy_activo: 'Muy activo'
+};
+
+const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+const MOCK_ACTIVITIES = [
+  { id: '101', type: 'running', icon: '🏃‍♂️', title: 'Tirada Larga Z2 Base', date: '06 Dic · 09:15', dist: '11.2 km', time: '1h 07m', pace: '5:58 /km', hr: '142 ppm', zone: 'Z2' },
+  { id: '102', type: 'cycling', icon: '🚴‍♂️', title: 'Ruta Fondo + Brick 15\'', date: '05 Dic · 08:30', dist: '54.5 km', time: '2h 02m', pace: '26.8 km/h', hr: '136 ppm', zone: 'Z2' },
+  { id: '103', type: 'swimming', icon: '🏊‍♂️', title: 'Piscina Técnica + Series 100m', date: '04 Dic · 18:45', dist: '1.000 m', time: '28m', pace: '2:26 /100m', hr: '139 ppm', zone: 'SWOLF 46' },
+  { id: '104', type: 'running', icon: '🏃‍♂️', title: 'Pista 6x800m Umbral', date: '02 Dic · 19:10', dist: '8.4 km', time: '48m', pace: '4:59 /km', hr: '169 ppm', zone: 'Z4' },
+  { id: '105', type: 'strength', icon: '🏋️‍♂️', title: 'Fuerza Torso + Core Triatlón', date: '03 Dic · 19:30', dist: '5 ejercicios', time: '36m', pace: 'RIR 2', hr: '118 ppm', zone: 'Z1' }
 ];
 
-// --- 3. ESTADO EN LOCALSTORAGE ---
 const DEFAULT_PROFILE = {
   name: 'Oriol',
+  sex: 'hombre',
+  heightCm: 178,
+  weighInDay: 3, // Miércoles
   race: 'IRONMAN 70.3',
   date: '2027-07-11',
+  mainGoal: 'perder_grasa',
+  expLevel: 'intermedio',
+  activityLevel: 'sedentario',
   fcm: 197,
   wStart: 85.0,
   wGoal: 75.0,
   kcal: 1900,
   prot: 145,
+  waist: '',
+  hip: '',
+  chest: '',
+  arm: '',
   avatar: ''
 };
 
-let profile = JSON.parse(localStorage.getItem('im703_profile_v2')) || DEFAULT_PROFILE;
+let profile = { ...DEFAULT_PROFILE, ...(JSON.parse(localStorage.getItem('im703_profile_v3')) || {}) };
 let checks = JSON.parse(localStorage.getItem('im703_checks_v1') || '{}');
-let weights = JSON.parse(localStorage.getItem('im703_weights_v2')) || [
-  { date: '2026-11-18', val: 85.0 },
-  { date: '2026-11-25', val: 84.5 },
-  { date: '2026-12-02', val: 84.1 },
-  { date: '2026-12-09', val: 83.6 }
-];
+let weights = JSON.parse(localStorage.getItem('im703_weights_v2') || '[]');
+let garminActivities = [...MOCK_ACTIVITIES];
 
 let currentDay = 'lunes';
+let currentGarminFilter = 'all';
+let pendingWeightEntry = null;
 let weightChartInstance = null;
 let sportChartInstance = null;
+
+// --- 2. SINCRONIZACIÓN CON SUPABASE ---
+function setCloudStatus(online, text, sub) {
+  const dot = document.getElementById('cloud-dot');
+  dot.classList.toggle('connected', online);
+  document.getElementById('cloud-label').textContent = text;
+  document.getElementById('cloud-sub').textContent = sub;
+}
+
+async function initCloudSync() {
+  try {
+    const { data: profData, error: profErr } = await sb.from('profiles').select('*').eq('id', 'oriol').single();
+    if (profErr) throw profErr;
+
+    if (profData) {
+      profile = {
+        name: profData.name || 'Oriol',
+        sex: profData.sex || 'hombre',
+        heightCm: profData.height_cm || 178,
+        weighInDay: profData.weigh_in_day !== null && profData.weigh_in_day !== undefined ? Number(profData.weigh_in_day) : 3,
+        race: profData.race || 'IRONMAN 70.3',
+        date: profData.race_date || '2027-07-11',
+        mainGoal: profData.main_goal || 'perder_grasa',
+        expLevel: profData.exp_level || 'intermedio',
+        activityLevel: profData.activity_level || 'sedentario',
+        fcm: profData.fcm || 197,
+        wStart: Number(profData.w_start || 85.0),
+        wGoal: Number(profData.w_goal || 75.0),
+        kcal: profData.kcal || 1900,
+        prot: profData.prot || 145,
+        waist: profData.waist_cm || '',
+        hip: profData.hip_cm || '',
+        chest: profData.chest_cm || '',
+        arm: profData.arm_cm || '',
+        avatar: profData.avatar_url || ''
+      };
+      localStorage.setItem('im703_profile_v3', JSON.stringify(profile));
+      applyProfileUI();
+    }
+
+    const { data: wData } = await sb.from('weights').select('*').order('measured_at', { ascending: true });
+    if (wData) {
+      weights = wData.map(row => ({ date: row.measured_at, val: Number(row.weight_kg) }));
+      localStorage.setItem('im703_weights_v2', JSON.stringify(weights));
+      renderWeights();
+      recalculateMetabolism();
+      if (document.getElementById('view-track').classList.contains('active')) renderCharts();
+    }
+
+    const { data: cData } = await sb.from('daily_checks').select('*');
+    if (cData) {
+      const cloudChecks = {};
+      cData.forEach(row => { cloudChecks[row.check_key] = row.completed; });
+      checks = cloudChecks;
+      localStorage.setItem('im703_checks_v1', JSON.stringify(checks));
+      renderDay(currentDay);
+      recalculateMetabolism();
+    }
+
+    const { data: gData } = await sb.from('garmin_activities').select('*').order('start_time', { ascending: false }).limit(40);
+    if (gData && gData.length > 0) {
+      const iconMap = { running: '🏃‍♂️', cycling: '🚴‍♂️', swimming: '🏊‍♂️', strength: '🏋️‍♂️' };
+      garminActivities = gData.map(a => {
+        const dObj = new Date(a.start_time);
+        const dateFmt = dObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) + ' · ' + dObj.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        const distFmt = a.sport_type === 'swimming' ? `${Math.round(a.distance_m)} m` : `${(a.distance_m / 1000).toFixed(1)} km`;
+        const mins = Math.round((a.duration_sec || 0) / 60);
+        const timeFmt = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
+        return {
+          id: a.garmin_id,
+          type: a.sport_type,
+          icon: iconMap[a.sport_type] || '⚡',
+          title: a.title,
+          date: dateFmt,
+          dist: distFmt,
+          time: timeFmt,
+          pace: a.avg_pace_or_speed || '-',
+          hr: a.avg_hr ? `${a.avg_hr} ppm` : '-',
+          zone: a.zone_tag || 'GARMIN'
+        };
+      });
+      renderGarminActivities(currentGarminFilter);
+    }
+
+    setCloudStatus(true, 'Cloud Activo · Supabase', 'Datos sincronizados en tiempo real.');
+  } catch (err) {
+    console.warn('Error sincronizando con Supabase:', err);
+    setCloudStatus(false, 'Modo Offline (Local)', 'Usando caché local del dispositivo.');
+  }
+}
+
+async function refreshFromCloud() {
+  setCloudStatus(true, 'Actualizando...', 'Consultando base de datos...');
+  await initCloudSync();
+}
+
+// --- 3. RECÁLCULO DINÁMICO DE METABOLISMO SEGÚN ACTIVIDAD ---
+function recalculateMetabolism() {
+  const currentWeight = weights.length > 0 ? weights[weights.length - 1].val : (parseFloat(document.getElementById('prof-w-start')?.value) || profile.wStart);
+  const h = parseInt(document.getElementById('prof-height')?.value) || profile.heightCm;
+  const sex = document.getElementById('prof-sex')?.value || profile.sex;
+  const act = document.getElementById('prof-activity')?.value || profile.activityLevel;
+
+  // Ecuación Mifflin-St Jeor (edad ref 34)
+  const bmr = Math.round((10 * currentWeight) + (6.25 * h) - (5 * 34) + (sex === 'hombre' ? 5 : -161));
+  const actMultipliers = { sedentario: 1.2, ligero: 1.35, activo: 1.5, muy_activo: 1.65 };
+  const neatTdee = Math.round(bmr * (actMultipliers[act] || 1.2));
+
+  // Sumar kcal de entrenamientos completados esta semana en la app
+  let weeklyWoKcal = 0;
+  Object.keys(PLAN_DATA).forEach(dayKey => {
+    if (checks[dayKey + '-wo']) {
+      weeklyWoKcal += PLAN_DATA[dayKey].woKcal;
+    }
+  });
+  const dailyWoBonus = Math.round(weeklyWoKcal / 7);
+  const totalTdee = neatTdee + dailyWoBonus;
+
+  document.getElementById('calc-bmr').textContent = `${bmr.toLocaleString('es-ES')} kcal`;
+  document.getElementById('calc-wo-bonus').textContent = `+${dailyWoBonus} kcal/d`;
+  document.getElementById('calc-tdee').textContent = `${totalTdee.toLocaleString('es-ES')} kcal`;
+  document.getElementById('kpi-tdee').textContent = totalTdee.toLocaleString('es-ES');
+}
 
 // --- 4. NAVEGACIÓN Y MENÚ LATERAL ---
 function toggleDrawer(open) {
@@ -1172,9 +1290,7 @@ function switchView(viewId) {
     el.classList.toggle('active', el.dataset.view === viewId);
   });
 
-  if (viewId === 'view-track') {
-    setTimeout(renderCharts, 50);
-  }
+  if (viewId === 'view-track') setTimeout(renderCharts, 50);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1190,9 +1306,11 @@ function applyProfileUI() {
 
   document.getElementById('top-name').textContent = profile.name;
   document.getElementById('drawer-name').textContent = profile.name;
-  document.getElementById('drawer-goal').textContent = `Objetivo: ${profile.race}`;
+  document.getElementById('drawer-goal').textContent = `Objetivo: ${GOAL_LABELS[profile.mainGoal] || 'Perder grasa'}`;
   document.getElementById('top-race-label').textContent = profile.race;
   document.getElementById('hero-title').textContent = `${profile.name.toUpperCase()} · ROAD TO 113 KM`;
+  document.getElementById('hero-tag').textContent = `⚡ AERO TELEMETRY · ${EXP_LABELS[profile.expLevel] || 'INTERMEDIO'}`;
+  document.getElementById('hero-sub').textContent = `Objetivo: ${GOAL_LABELS[profile.mainGoal]} · Actividad: ${ACT_LABELS[profile.activityLevel]}`;
 
   const raceDateObj = new Date(profile.date + 'T08:00:00');
   const diffDays = Math.max(0, Math.ceil((raceDateObj - new Date()) / (1000 * 60 * 60 * 24)));
@@ -1200,19 +1318,35 @@ function applyProfileUI() {
   document.getElementById('cd-badge').textContent = raceDateObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
 
   document.getElementById('kpi-kcal').textContent = Number(profile.kcal).toLocaleString('es-ES');
-  document.getElementById('kpi-prot').textContent = `${profile.prot}g`;
-  const targetDiff = (profile.wGoal - profile.wStart).toFixed(0);
-  document.getElementById('kpi-weight').textContent = `${targetDiff} kg`;
+  document.getElementById('equiv-kcal-badge').textContent = `${Number(profile.kcal).toLocaleString('es-ES')} KCAL`;
+  document.getElementById('zonas-fcm-badge').textContent = `FC MÁX ${profile.fcm} PPM`;
+  document.getElementById('weigh-day-badge').textContent = `DÍA: ${DAY_NAMES[profile.weighInDay].toUpperCase()}`;
+
+  const currentW = weights.length > 0 ? weights[weights.length - 1].val : profile.wStart;
+  const remainingKg = (profile.wGoal - currentW).toFixed(1);
+  document.getElementById('kpi-weight').textContent = `${remainingKg > 0 ? '+' : ''}${remainingKg} kg`;
 
   // Rellenar inputs de perfil
   document.getElementById('prof-name').value = profile.name;
+  document.getElementById('prof-sex').value = profile.sex;
+  document.getElementById('prof-height').value = profile.heightCm;
+  document.getElementById('prof-weigh-day').value = profile.weighInDay;
   document.getElementById('prof-race').value = profile.race;
   document.getElementById('prof-date').value = profile.date;
+  document.getElementById('prof-goal').value = profile.mainGoal;
+  document.getElementById('prof-exp').value = profile.expLevel;
+  document.getElementById('prof-activity').value = profile.activityLevel;
   document.getElementById('prof-fcm').value = profile.fcm;
   document.getElementById('prof-w-start').value = profile.wStart;
   document.getElementById('prof-w-goal').value = profile.wGoal;
   document.getElementById('prof-kcal').value = profile.kcal;
   document.getElementById('prof-prot').value = profile.prot;
+  document.getElementById('prof-waist').value = profile.waist;
+  document.getElementById('prof-hip').value = profile.hip;
+  document.getElementById('prof-chest').value = profile.chest;
+  document.getElementById('prof-arm').value = profile.arm;
+
+  recalculateMetabolism();
 }
 
 function handleAvatarUpload(event) {
@@ -1221,7 +1355,7 @@ function handleAvatarUpload(event) {
   const reader = new FileReader();
   reader.onload = function(e) {
     const img = new Image();
-    img.onload = function() {
+    img.onload = async function() {
       const canvas = document.createElement('canvas');
       const maxSize = 220;
       let w = img.width, h = img.height;
@@ -1229,28 +1363,67 @@ function handleAvatarUpload(event) {
       else { if (h > maxSize) { w *= maxSize / h; h = maxSize; } }
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      profile.avatar = canvas.toDataURL('image/jpeg', 0.82);
-      localStorage.setItem('im703_profile_v2', JSON.stringify(profile));
+      profile.avatar = canvas.toDataURL('image/jpeg', 0.8);
+      localStorage.setItem('im703_profile_v3', JSON.stringify(profile));
       applyProfileUI();
+      await sb.from('profiles').update({ avatar_url: profile.avatar }).eq('id', 'oriol');
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
 }
 
-function saveProfile() {
+async function saveProfile() {
+  const btn = document.getElementById('btn-save-prof');
+  btn.textContent = 'GUARDANDO...';
+
   profile.name = document.getElementById('prof-name').value || 'Oriol';
+  profile.sex = document.getElementById('prof-sex').value;
+  profile.heightCm = parseInt(document.getElementById('prof-height').value) || 178;
+  profile.weighInDay = parseInt(document.getElementById('prof-weigh-day').value);
   profile.race = document.getElementById('prof-race').value || 'IRONMAN 70.3';
   profile.date = document.getElementById('prof-date').value || '2027-07-11';
+  profile.mainGoal = document.getElementById('prof-goal').value;
+  profile.expLevel = document.getElementById('prof-exp').value;
+  profile.activityLevel = document.getElementById('prof-activity').value;
   profile.fcm = parseInt(document.getElementById('prof-fcm').value) || 197;
   profile.wStart = parseFloat(document.getElementById('prof-w-start').value) || 85.0;
   profile.wGoal = parseFloat(document.getElementById('prof-w-goal').value) || 75.0;
   profile.kcal = parseInt(document.getElementById('prof-kcal').value) || 1900;
   profile.prot = parseInt(document.getElementById('prof-prot').value) || 145;
+  profile.waist = document.getElementById('prof-waist').value || null;
+  profile.hip = document.getElementById('prof-hip').value || null;
+  profile.chest = document.getElementById('prof-chest').value || null;
+  profile.arm = document.getElementById('prof-arm').value || null;
 
-  localStorage.setItem('im703_profile_v2', JSON.stringify(profile));
+  localStorage.setItem('im703_profile_v3', JSON.stringify(profile));
   applyProfileUI();
-  alert('Perfil actualizado correctamente.');
+
+  const { error } = await sb.from('profiles').upsert({
+    id: 'oriol',
+    name: profile.name,
+    sex: profile.sex,
+    height_cm: profile.heightCm,
+    weigh_in_day: profile.weighInDay,
+    race: profile.race,
+    race_date: profile.date,
+    main_goal: profile.mainGoal,
+    exp_level: profile.expLevel,
+    activity_level: profile.activityLevel,
+    fcm: profile.fcm,
+    w_start: profile.wStart,
+    w_goal: profile.wGoal,
+    kcal: profile.kcal,
+    prot: profile.prot,
+    waist_cm: profile.waist ? Number(profile.waist) : null,
+    hip_cm: profile.hip ? Number(profile.hip) : null,
+    chest_cm: profile.chest ? Number(profile.chest) : null,
+    arm_cm: profile.arm ? Number(profile.arm) : null,
+    avatar_url: profile.avatar
+  });
+
+  btn.textContent = error ? 'GUARDADO LOCAL (SIN RED)' : '✓ PERFIL GUARDADO EN LA NUBE';
+  setTimeout(() => { btn.textContent = 'GUARDAR PERFIL EN LA NUBE'; }, 2000);
 }
 
 // --- 6. PLAN DIARIO ---
@@ -1289,10 +1462,10 @@ function renderDay(dayKey) {
         <div class="chk-box">${woDone ? '✓' : ''}</div>
         <div style="flex:1;">
           <div class="meal-meta">
-            <span class="meal-name" style="color:var(--cyan);">Marcar Entrenamiento Completado</span>
-            <span class="meal-kcal">GARMIN SYNC</span>
+            <span class="meal-name" style="color:var(--cyan);">Marcar Entrenamiento Completado (+${d.woKcal} kcal)</span>
+            <span class="meal-kcal">AUTO TDEE</span>
           </div>
-          <div class="meal-desc">Toca aquí cuando termines la sesión o el descanso activo de hoy.</div>
+          <div class="meal-desc">Al marcarlo se actualiza automáticamente tu gasto calórico semanal en el perfil.</div>
         </div>
       </div>
     </div>
@@ -1308,10 +1481,18 @@ function renderDay(dayKey) {
   updateProgress(dayKey);
 }
 
-function toggleCheck(id) {
-  checks[id] = !checks[id];
+async function toggleCheck(id) {
+  const newVal = !checks[id];
+  checks[id] = newVal;
   localStorage.setItem('im703_checks_v1', JSON.stringify(checks));
   renderDay(currentDay);
+  recalculateMetabolism();
+
+  await sb.from('daily_checks').upsert({
+    check_key: id,
+    completed: newVal,
+    updated_at: new Date().toISOString()
+  });
 }
 
 function updateProgress(dayKey) {
@@ -1329,16 +1510,19 @@ function selectDay(dayKey, btn) {
   renderDay(dayKey);
 }
 
-function resetChecks() {
+async function resetChecks() {
   checks = {};
   localStorage.setItem('im703_checks_v1', JSON.stringify(checks));
   renderDay(currentDay);
+  recalculateMetabolism();
+  await sb.from('daily_checks').delete().neq('check_key', '');
 }
 
 // --- 7. GARMIN ACTIVIDADES ---
 function renderGarminActivities(filter = 'all') {
+  currentGarminFilter = filter;
   const list = document.getElementById('garmin-list');
-  const filtered = filter === 'all' ? GARMIN_ACTIVITIES : GARMIN_ACTIVITIES.filter(a => a.type === filter);
+  const filtered = filter === 'all' ? garminActivities : garminActivities.filter(a => a.type === filter);
   list.innerHTML = filtered.map(a => `
     <div class="act-card">
       <div class="act-top">
@@ -1364,30 +1548,14 @@ function filterActivities(type, btn) {
   renderGarminActivities(type);
 }
 
-function simulateGarminSync() {
-  const newAct = {
-    id: Date.now(),
-    type: 'swimming',
-    icon: '🏊‍♂️',
-    title: 'Natación Aeróbica Z2 (Sync)',
-    date: 'Hoy · Recién sincronizado',
-    dist: '1.200 m',
-    time: '32m',
-    pace: '2:31 /100m',
-    hr: '136 ppm',
-    zone: 'Z2'
-  };
-  GARMIN_ACTIVITIES.unshift(newAct);
-  renderGarminActivities('all');
-}
-
-// --- 8. PESO Y GRÁFICAS EVOLUTIVAS ---
+// --- 8. PESO (ALTA, EDICIÓN, BORRADO Y POPUP DÍA OFICIAL) ---
 function renderWeights() {
   const list = document.getElementById('w-list');
   weights.sort((a, b) => new Date(a.date) - new Date(b.date));
 
   if (weights.length === 0) {
-    list.innerHTML = '<div style="font-size:0.82rem; color:var(--subtle); padding:10px 0;">Aún no has registrado ningún pesaje.</div>';
+    list.innerHTML = '<div style="font-size:0.82rem; color:var(--subtle); padding:10px 0;">Aún no has registrado ningún pesaje en la nube. Añade el primero arriba.</div>';
+    document.getElementById('weight-delta-badge').textContent = 'SIN DATOS';
     return;
   }
   const startW = weights[0].val;
@@ -1395,42 +1563,109 @@ function renderWeights() {
   const totalDiff = (latestW - startW).toFixed(1);
   document.getElementById('weight-delta-badge').textContent = `${totalDiff > 0 ? '+' : ''}${totalDiff} KG TOTAL`;
 
-  list.innerHTML = weights.slice().reverse().map((w, idx) => {
+  list.innerHTML = weights.slice().reverse().map(w => {
     const diff = (w.val - startW).toFixed(1);
     const diffTxt = diff == 0 ? 'Inicio' : (diff > 0 ? `+${diff} kg` : `${diff} kg`);
     const color = diff <= 0 ? 'var(--lime)' : 'var(--rose)';
-    const fDate = new Date(w.date + 'T08:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    const dObj = new Date(w.date + 'T08:00:00');
+    const dayShort = DAY_NAMES[dObj.getDay()].substring(0, 3);
+    const fDate = `${dayShort} · ` + dObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' });
     return `
       <div class="w-row">
         <span><strong>${fDate}</strong></span>
-        <span><strong>${w.val.toFixed(1)} kg</strong> <span style="color:${color}; font-weight:800; margin-left:6px;">(${diffTxt})</span></span>
+        <div style="display:flex; align-items:center;">
+          <span><strong>${w.val.toFixed(1)} kg</strong> <span style="color:${color}; font-weight:800; margin-left:6px;">(${diffTxt})</span></span>
+          <div class="w-actions">
+            <button class="icon-btn edit" title="Editar pesaje" onclick="editWeight('${w.date}', ${w.val})">✎</button>
+            <button class="icon-btn del" title="Eliminar pesaje" onclick="deleteWeight('${w.date}')">🗑</button>
+          </div>
+        </div>
       </div>`;
   }).join('');
 }
 
-function addWeight() {
+function editWeight(dateStr, val) {
+  document.getElementById('w-date').value = dateStr;
+  document.getElementById('w-input').value = val;
+  document.getElementById('w-input').focus();
+  document.getElementById('btn-save-weight').textContent = '✓ ACTUALIZAR';
+}
+
+async function deleteWeight(dateStr) {
+  if (!confirm(`¿Eliminar el pesaje del ${dateStr}?`)) return;
+  weights = weights.filter(w => w.date !== dateStr);
+  localStorage.setItem('im703_weights_v2', JSON.stringify(weights));
+  renderWeights();
+  renderCharts();
+  applyProfileUI();
+  await sb.from('weights').delete().eq('measured_at', dateStr);
+}
+
+function requestSaveWeight() {
   const inp = document.getElementById('w-input');
   const dateInp = document.getElementById('w-date');
   const val = parseFloat(inp.value);
-  if (!val || val < 40 || val > 200) return;
+  if (!val || val < 35 || val > 250) return;
 
   const dateVal = dateInp.value || new Date().toISOString().split('T')[0];
-  weights.push({ date: dateVal, val: val });
+  const selectedDayOfWeek = new Date(dateVal + 'T12:00:00').getDay();
+  const isEditingExisting = weights.some(w => w.date === dateVal);
+
+  pendingWeightEntry = { date: dateVal, val: val };
+
+  // Si no es el día oficial configurado y es un registro nuevo, mostrar Pop-up
+  if (!isEditingExisting && selectedDayOfWeek !== Number(profile.weighInDay)) {
+    const selectedName = DAY_NAMES[selectedDayOfWeek];
+    const officialName = DAY_NAMES[profile.weighInDay];
+    document.getElementById('weigh-modal-msg').innerHTML = `
+      Estás registrando un peso en <strong>${selectedName}</strong>, pero tu día oficial de control configurado en el perfil es el <strong>${officialName}</strong>.<br><br>
+      Las fluctuaciones diarias por agua o glucógeno pueden confundir la tendencia. ¿Quieres guardarlo igualmente?
+    `;
+    document.getElementById('weigh-modal').classList.add('open');
+    return;
+  }
+
+  confirmWeightSave();
+}
+
+function closeWeighModal() {
+  document.getElementById('weigh-modal').classList.remove('open');
+  pendingWeightEntry = null;
+}
+
+async function confirmWeightSave() {
+  document.getElementById('weigh-modal').classList.remove('open');
+  if (!pendingWeightEntry) return;
+
+  const { date: dateVal, val } = pendingWeightEntry;
+  pendingWeightEntry = null;
+
+  const btn = document.getElementById('btn-save-weight');
+  btn.textContent = '...';
+
+  const existingIdx = weights.findIndex(w => w.date === dateVal);
+  if (existingIdx >= 0) weights[existingIdx].val = val;
+  else weights.push({ date: dateVal, val: val });
+
   localStorage.setItem('im703_weights_v2', JSON.stringify(weights));
-  inp.value = '';
+  document.getElementById('w-input').value = '';
   renderWeights();
   renderCharts();
+  applyProfileUI();
+
+  await sb.from('weights').upsert({ measured_at: dateVal, weight_kg: val }, { onConflict: 'measured_at' });
+  btn.textContent = '+ GUARDAR';
 }
 
 function renderCharts() {
   if (typeof Chart === 'undefined') return;
 
-  // Gráfica de Peso
   const ctxW = document.getElementById('weightChart').getContext('2d');
   if (weightChartInstance) weightChartInstance.destroy();
 
-  const labels = weights.map(w => new Date(w.date + 'T08:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }));
-  const dataVals = weights.map(w => w.val);
+  const sourceData = weights.length > 0 ? weights : [{ date: new Date().toISOString().split('T')[0], val: profile.wStart }];
+  const labels = sourceData.map(w => new Date(w.date + 'T08:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }));
+  const dataVals = sourceData.map(w => w.val);
   const startVal = dataVals[0] || profile.wStart;
   const idealTrend = dataVals.map((_, i) => +(startVal - (i * 0.5)).toFixed(2));
 
@@ -1464,9 +1699,7 @@ function renderCharts() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: {
-        legend: { labels: { color: '#A1A1AA', font: { size: 11, weight: 'bold' } } }
-      },
+      plugins: { legend: { labels: { color: '#A1A1AA', font: { size: 11, weight: 'bold' } } } },
       scales: {
         x: { ticks: { color: '#71717A' }, grid: { color: '#222226' } },
         y: { ticks: { color: '#71717A' }, grid: { color: '#222226' } }
@@ -1474,7 +1707,6 @@ function renderCharts() {
     }
   });
 
-  // Gráfica de Volumen por Deporte
   const ctxS = document.getElementById('sportChart').getContext('2d');
   if (sportChartInstance) sportChartInstance.destroy();
 
@@ -1513,7 +1745,8 @@ const initialPill = document.querySelector(`.day-pill[data-day="${todayKey}"]`);
 if (initialPill) selectDay(todayKey, initialPill);
 else renderDay('lunes');
 
-// Registrar Service Worker para PWA
+initCloudSync();
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
