@@ -343,6 +343,17 @@
   .meal-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.42; }
 
   /* GARMIN ACTIVITIES */
+  .sync-banner {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    color: var(--cyan);
+    margin-bottom: 12px;
+    display: none;
+  }
+  .sync-banner.visible { display: block; }
   .filter-pills { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }
   .f-pill {
     background: var(--bg);
@@ -407,6 +418,7 @@
   .weight-form { display: flex; gap: 8px; margin-bottom: 12px; }
   .btn-lime { background: var(--lime); color: #090D16; border: none; padding: 11px 16px; border-radius: 11px; font-weight: 900; font-size: 0.84rem; cursor: pointer; }
   .btn-cyan { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.35); padding: 10px 14px; border-radius: 11px; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
+  .btn-cyan:disabled { opacity: 0.5; cursor: not-allowed; }
   .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 12px; border-radius: 9px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
   
   /* WEIGHT HISTORY ROWS WITH EDIT/DELETE */
@@ -629,9 +641,10 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">⌚ Historial Garmin Connect</div>
-        <button class="btn-cyan" onclick="refreshFromCloud()">↻ Actualizar</button>
+        <button class="btn-cyan" id="btn-garmin-sync" onclick="triggerInstantGarminSync()">↻ Actualizar</button>
       </div>
-      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Sesiones almacenadas en tu nube Supabase. Al completar entrenos o sincronizar Garmin, tu gasto calórico semanal del perfil se recalcula solo.</p>
+      <div class="sync-banner" id="garmin-sync-banner"></div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">Pulsa <strong>↻ Actualizar</strong> para conectar con Garmin Connect ahora mismo y traer tus últimos entrenamientos a Supabase.</p>
 
       <div class="filter-pills">
         <button class="f-pill active" onclick="filterActivities('all', this)">Todas</button>
@@ -939,6 +952,19 @@
         </div>
       </div>
 
+      <div class="section-divider">5. Conexión Instantánea Garmin (GitHub Token)</div>
+      <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">Introduce tu usuario de GitHub y tu token <code>ghp_...</code> para que el botón <strong>↻ Actualizar</strong> lance el robot de Garmin al instante.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Usuario de GitHub</label>
+          <input type="text" id="prof-gh-user" class="input-box" placeholder="Ej. OriolGilabertLopez">
+        </div>
+        <div class="field">
+          <label>Token Personal (workflow)</label>
+          <input type="password" id="prof-gh-token" class="input-box" placeholder="ghp_xxxxxxxxxxxx">
+        </div>
+      </div>
+
       <button class="btn-lime" id="btn-save-prof" style="width:100%; margin-top:6px;" onclick="saveProfile()">GUARDAR PERFIL EN LA NUBE</button>
     </div>
   </section>
@@ -960,7 +986,7 @@ const SUPABASE_URL = 'https://izqbojjsenzotvqtexep.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_GsYTMOEYb5JrSHsZgNPCsQ_QIIJry1o';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// --- 1. PLAN SEMANAL (CON GASTO CALÓRICO ESTIMADO POR SESIÓN) ---
+// --- 1. PLAN SEMANAL ---
 const PLAN_DATA = {
   lunes: {
     title: "LUNES · NATACIÓN + BOCATA",
@@ -1124,7 +1150,7 @@ const DEFAULT_PROFILE = {
   name: 'Oriol',
   sex: 'hombre',
   heightCm: 178,
-  weighInDay: 3, // Miércoles
+  weighInDay: 3,
   race: 'IRONMAN 70.3',
   date: '2027-07-11',
   mainGoal: 'perder_grasa',
@@ -1139,6 +1165,8 @@ const DEFAULT_PROFILE = {
   hip: '',
   chest: '',
   arm: '',
+  ghUser: '',
+  ghToken: '',
   avatar: ''
 };
 
@@ -1153,7 +1181,7 @@ let pendingWeightEntry = null;
 let weightChartInstance = null;
 let sportChartInstance = null;
 
-// --- 2. SINCRONIZACIÓN CON SUPABASE ---
+// --- 2. SINCRONIZACIÓN CON SUPABASE Y GARMIN ---
 function setCloudStatus(online, text, sub) {
   const dot = document.getElementById('cloud-dot');
   dot.classList.toggle('connected', online);
@@ -1186,6 +1214,8 @@ async function initCloudSync() {
         hip: profData.hip_cm || '',
         chest: profData.chest_cm || '',
         arm: profData.arm_cm || '',
+        ghUser: profData.gh_user || profile.ghUser || '',
+        ghToken: profData.gh_token || profile.ghToken || '',
         avatar: profData.avatar_url || ''
       };
       localStorage.setItem('im703_profile_v3', JSON.stringify(profile));
@@ -1211,30 +1241,7 @@ async function initCloudSync() {
       recalculateMetabolism();
     }
 
-    const { data: gData } = await sb.from('garmin_activities').select('*').order('start_time', { ascending: false }).limit(40);
-    if (gData && gData.length > 0) {
-      const iconMap = { running: '🏃‍♂️', cycling: '🚴‍♂️', swimming: '🏊‍♂️', strength: '🏋️‍♂️' };
-      garminActivities = gData.map(a => {
-        const dObj = new Date(a.start_time);
-        const dateFmt = dObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) + ' · ' + dObj.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-        const distFmt = a.sport_type === 'swimming' ? `${Math.round(a.distance_m)} m` : `${(a.distance_m / 1000).toFixed(1)} km`;
-        const mins = Math.round((a.duration_sec || 0) / 60);
-        const timeFmt = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
-        return {
-          id: a.garmin_id,
-          type: a.sport_type,
-          icon: iconMap[a.sport_type] || '⚡',
-          title: a.title,
-          date: dateFmt,
-          dist: distFmt,
-          time: timeFmt,
-          pace: a.avg_pace_or_speed || '-',
-          hr: a.avg_hr ? `${a.avg_hr} ppm` : '-',
-          zone: a.zone_tag || 'GARMIN'
-        };
-      });
-      renderGarminActivities(currentGarminFilter);
-    }
+    await loadGarminFromSupabase();
 
     setCloudStatus(true, 'Cloud Activo · Supabase', 'Datos sincronizados en tiempo real.');
   } catch (err) {
@@ -1243,9 +1250,86 @@ async function initCloudSync() {
   }
 }
 
-async function refreshFromCloud() {
-  setCloudStatus(true, 'Actualizando...', 'Consultando base de datos...');
-  await initCloudSync();
+async function loadGarminFromSupabase() {
+  const { data: gData } = await sb.from('garmin_activities').select('*').order('start_time', { ascending: false }).limit(40);
+  if (gData && gData.length > 0) {
+    const iconMap = { running: '🏃‍♂️', cycling: '🚴‍♂️', swimming: '🏊‍♂️', strength: '🏋️‍♂️' };
+    garminActivities = gData.map(a => {
+      const dObj = new Date(a.start_time);
+      const dateFmt = dObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) + ' · ' + dObj.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const distFmt = a.sport_type === 'swimming' ? `${Math.round(a.distance_m)} m` : `${(a.distance_m / 1000).toFixed(1)} km`;
+      const mins = Math.round((a.duration_sec || 0) / 60);
+      const timeFmt = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
+      return {
+        id: a.garmin_id,
+        type: a.sport_type,
+        icon: iconMap[a.sport_type] || '⚡',
+        title: a.title,
+        date: dateFmt,
+        dist: distFmt,
+        time: timeFmt,
+        pace: a.avg_pace_or_speed || '-',
+        hr: a.avg_hr ? `${a.avg_hr} ppm` : '-',
+        zone: a.zone_tag || 'GARMIN'
+      };
+    });
+    renderGarminActivities(currentGarminFilter);
+  }
+}
+
+async function triggerInstantGarminSync() {
+  const btn = document.getElementById('btn-garmin-sync');
+  const banner = document.getElementById('garmin-sync-banner');
+  const ghUser = (profile.ghUser || '').trim();
+  const ghToken = (profile.ghToken || '').trim();
+
+  if (!ghUser || !ghToken) {
+    banner.classList.add('visible');
+    banner.innerHTML = '⚠️ Configura primero tu <strong>Usuario de GitHub</strong> y tu <strong>Token</strong> en la pestaña <strong>👤 Perfil</strong> (apartado 5) para lanzar Garmin al instante.';
+    await loadGarminFromSupabase();
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Lanzando...';
+  banner.classList.add('visible');
+  banner.textContent = 'Conectando con GitHub Actions para descargar tus entrenamientos de Garmin...';
+
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${ghUser}/aero-703/actions/workflows/garmin-sync.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${ghToken}`,
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      body: JSON.stringify({ ref: 'main' })
+    });
+
+    if (!resp.ok) {
+      throw new Error(`Error GitHub (${resp.status}). Revisa tu usuario o permisos del token.`);
+    }
+
+    let secondsLeft = 22;
+    banner.textContent = `✓ Robot lanzado. Descargando de Garmin Connect (${secondsLeft}s)...`;
+    const timer = setInterval(async () => {
+      secondsLeft--;
+      if (secondsLeft > 0) {
+        banner.textContent = `✓ Robot ejecutándose en GitHub. Actualizando lista en ${secondsLeft}s...`;
+      } else {
+        clearInterval(timer);
+        await loadGarminFromSupabase();
+        banner.textContent = '✓ ¡Lista actualizada con los últimos datos de Garmin Connect!';
+        btn.disabled = false;
+        btn.textContent = '↻ Actualizar';
+        setTimeout(() => banner.classList.remove('visible'), 5000);
+      }
+    }, 1000);
+  } catch (err) {
+    banner.textContent = `❌ ${err.message}`;
+    btn.disabled = false;
+    btn.textContent = '↻ Actualizar';
+  }
 }
 
 // --- 3. RECÁLCULO DINÁMICO DE METABOLISMO SEGÚN ACTIVIDAD ---
@@ -1255,12 +1339,10 @@ function recalculateMetabolism() {
   const sex = document.getElementById('prof-sex')?.value || profile.sex;
   const act = document.getElementById('prof-activity')?.value || profile.activityLevel;
 
-  // Ecuación Mifflin-St Jeor (edad ref 34)
   const bmr = Math.round((10 * currentWeight) + (6.25 * h) - (5 * 34) + (sex === 'hombre' ? 5 : -161));
   const actMultipliers = { sedentario: 1.2, ligero: 1.35, activo: 1.5, muy_activo: 1.65 };
   const neatTdee = Math.round(bmr * (actMultipliers[act] || 1.2));
 
-  // Sumar kcal de entrenamientos completados esta semana en la app
   let weeklyWoKcal = 0;
   Object.keys(PLAN_DATA).forEach(dayKey => {
     if (checks[dayKey + '-wo']) {
@@ -1326,7 +1408,6 @@ function applyProfileUI() {
   const remainingKg = (profile.wGoal - currentW).toFixed(1);
   document.getElementById('kpi-weight').textContent = `${remainingKg > 0 ? '+' : ''}${remainingKg} kg`;
 
-  // Rellenar inputs de perfil
   document.getElementById('prof-name').value = profile.name;
   document.getElementById('prof-sex').value = profile.sex;
   document.getElementById('prof-height').value = profile.heightCm;
@@ -1345,6 +1426,8 @@ function applyProfileUI() {
   document.getElementById('prof-hip').value = profile.hip;
   document.getElementById('prof-chest').value = profile.chest;
   document.getElementById('prof-arm').value = profile.arm;
+  document.getElementById('prof-gh-user').value = profile.ghUser || '';
+  document.getElementById('prof-gh-token').value = profile.ghToken || '';
 
   recalculateMetabolism();
 }
@@ -1395,6 +1478,8 @@ async function saveProfile() {
   profile.hip = document.getElementById('prof-hip').value || null;
   profile.chest = document.getElementById('prof-chest').value || null;
   profile.arm = document.getElementById('prof-arm').value || null;
+  profile.ghUser = document.getElementById('prof-gh-user').value.trim();
+  profile.ghToken = document.getElementById('prof-gh-token').value.trim();
 
   localStorage.setItem('im703_profile_v3', JSON.stringify(profile));
   applyProfileUI();
@@ -1419,6 +1504,8 @@ async function saveProfile() {
     hip_cm: profile.hip ? Number(profile.hip) : null,
     chest_cm: profile.chest ? Number(profile.chest) : null,
     arm_cm: profile.arm ? Number(profile.arm) : null,
+    gh_user: profile.ghUser,
+    gh_token: profile.ghToken,
     avatar_url: profile.avatar
   });
 
@@ -1613,7 +1700,6 @@ function requestSaveWeight() {
 
   pendingWeightEntry = { date: dateVal, val: val };
 
-  // Si no es el día oficial configurado y es un registro nuevo, mostrar Pop-up
   if (!isEditingExisting && selectedDayOfWeek !== Number(profile.weighInDay)) {
     const selectedName = DAY_NAMES[selectedDayOfWeek];
     const officialName = DAY_NAMES[profile.weighInDay];
