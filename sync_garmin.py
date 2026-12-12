@@ -73,11 +73,12 @@ for act in activities:
         "title": act.get("activityName") or "Entrenamiento Garmin",
         "start_time": iso_time,
         "distance_m": round(dist, 2),
+        "elevation_m": round(float(act.get("elevationGain") or 0.0), 1),
         "duration_sec": dur,
         "avg_hr": int(avg_hr) if avg_hr else None,
         "max_hr": int(max_hr) if max_hr else None,
         "avg_pace_or_speed": format_pace(sport, dist, dur),
-        "zone_tag": zone
+        "zone_tag": zone,
     })
 
 if rows_to_upsert:
