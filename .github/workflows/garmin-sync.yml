@@ -1,8 +1,8 @@
 name: Garmin Connect Sync
 on:
   schedule:
-    - cron: '0 */2 * * *' # Se ejecuta cada 2 horas
-  workflow_dispatch:       # Permite lanzarlo manualmente con un botón
+    - cron: '15 * * * *' # Cada 60 minutos (en el minuto 15 para evitar picos de IP en Garmin)
+  workflow_dispatch:     # Botón manual
 
 jobs:
   sync:
@@ -12,10 +12,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install garminconnect supabase
+      - run: pip install --upgrade garminconnect garth supabase
       - env:
           GARMIN_EMAIL: ${{ secrets.GARMIN_EMAIL }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          GARMIN_TOKENS: ${{ secrets.GARMIN_TOKENS }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python sync_garmin.py
